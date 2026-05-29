@@ -443,7 +443,7 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
   };
 
-  const QUALITY = "ultra detailed, photorealistic, 8k, sharp focus, professional photography, high quality, modern, cinematic lighting, masterpiece";
+  const QUALITY = "3D render, octane render, unreal engine 5, ultra detailed, hyperrealistic, 8k, volumetric lighting, ray tracing, depth of field, vibrant colors, modern, cinematic, trending on artstation, masterpiece";
 
   const generateImage = () => {
     const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
@@ -486,8 +486,9 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     const loadFrame = (url: string) =>
       new Promise<string | null>((resolve) => {
         const img = new window.Image();
-        img.onload = () => resolve(url);
-        img.onerror = () => resolve(null);
+        const timer = setTimeout(() => resolve(null), 45000);
+        img.onload = () => { clearTimeout(timer); resolve(url); };
+        img.onerror = () => { clearTimeout(timer); resolve(null); };
         img.src = url;
       });
     void Promise.all(frameUrls.map(loadFrame)).then((results) => {

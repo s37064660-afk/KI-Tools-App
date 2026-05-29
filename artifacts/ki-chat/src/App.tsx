@@ -2,6 +2,83 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 
+/* ─── Text-to-Speech ─── */
+function useSpeech() {
+  const [speaking, setSpeaking] = useState<string | null>(null);
+
+  const getVoice = (botId: string): SpeechSynthesisVoice | null => {
+    const voices = window.speechSynthesis.getVoices();
+    if (botId === "luna") {
+      return (
+        voices.find((v) => v.lang.startsWith("de") && v.name.toLowerCase().includes("female")) ||
+        voices.find((v) => v.lang.startsWith("de") && /anna|lisa|petra|klara|sarah|julia|maria|female|woman|girl/i.test(v.name)) ||
+        voices.find((v) => v.lang.startsWith("de")) ||
+        voices.find((v) => /anna|lisa|sarah|julia|maria|female|woman|girl/i.test(v.name)) ||
+        null
+      );
+    } else {
+      return (
+        voices.find((v) => v.lang.startsWith("de") && /male|man|hans|markus|max|thomas|daniel/i.test(v.name)) ||
+        voices.find((v) => v.lang.startsWith("de") && !v.name.toLowerCase().includes("female")) ||
+        voices.find((v) => v.lang.startsWith("de")) ||
+        null
+      );
+    }
+  };
+
+  const speak = useCallback((text: string, msgId: string, botId: string) => {
+    window.speechSynthesis.cancel();
+    if (speaking === msgId) { setSpeaking(null); return; }
+
+    const clean = text
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/\*(.*?)\*/g, "$1")
+      .replace(/#{1,6}\s/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/`{1,3}[^`]*`{1,3}/g, "")
+      .replace(/[-–—]{2,}/g, ", ")
+      .trim();
+
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = "de-DE";
+
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length > 0) {
+      const voice = getVoice(botId);
+      if (voice) utterance.voice = voice;
+    }
+
+    if (botId === "luna") {
+      utterance.pitch = 1.25;
+      utterance.rate = 1.05;
+    } else {
+      utterance.pitch = 0.8;
+      utterance.rate = 1.1;
+    }
+
+    utterance.onstart = () => setSpeaking(msgId);
+    utterance.onend = () => setSpeaking(null);
+    utterance.onerror = () => setSpeaking(null);
+
+    if (window.speechSynthesis.getVoices().length === 0) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        const voice = getVoice(botId);
+        if (voice) utterance.voice = voice;
+        window.speechSynthesis.speak(utterance);
+      };
+    } else {
+      window.speechSynthesis.speak(utterance);
+    }
+  }, [speaking]);
+
+  const stop = useCallback(() => {
+    window.speechSynthesis.cancel();
+    setSpeaking(null);
+  }, []);
+
+  return { speaking, speak, stop };
+}
+
 type BotId = "luna" | "hacker";
 
 interface Message {
@@ -290,6 +367,7 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bot = BOTS[activeBot];
+  const { speaking, speak } = useSpeech();
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -626,8 +704,38 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
                         <VideoSlideshow frames={msg.videoFrames} prompt={msg.text.replace("Dein KI-Video ist fertig! 🎬", "").trim()} />
                       )}
                     </div>
-                    <div className="text-[10px] mt-1 px-1" style={{ color: "rgba(255,255,255,0.25)", textAlign: isUser ? "right" : "left" }}>
-                      {formatTime(msg.timestamp)}
+                    <div className="flex items-center gap-2 mt-1 px-1" style={{ justifyContent: isUser ? "flex-end" : "flex-start" }}>
+                      <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.25)" }}>{formatTime(msg.timestamp)}</span>
+                      {!isUser && !msg.imageUrl && !msg.videoFrames && (
+                        <button
+                          onClick={() => speak(msg.text, msg.id, msg.botId ?? activeBot)}
+                          title={speaking === msg.id ? "Stoppen" : "Vorlesen"}
+                          style={{
+                            background: speaking === msg.id ? `${msgBot.color}30` : "rgba(255,255,255,0.07)",
+                            border: `1px solid ${speaking === msg.id ? msgBot.color : "rgba(255,255,255,0.12)"}`,
+                            borderRadius: "50%",
+                            width: 22,
+                            height: 22,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            transition: "all 0.2s",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {speaking === msg.id ? (
+                            <svg width="10" height="10" viewBox="0 0 10 10" fill={msgBot.color}>
+                              <rect x="1" y="1" width="3" height="8" rx="1"/>
+                              <rect x="6" y="1" width="3" height="8" rx="1"/>
+                            </svg>
+                          ) : (
+                            <svg width="10" height="10" viewBox="0 0 10 10" fill="rgba(255,255,255,0.5)">
+                              <polygon points="2,1 9,5 2,9"/>
+                            </svg>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                   {isUser && (

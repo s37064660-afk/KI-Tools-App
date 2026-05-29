@@ -9,31 +9,32 @@ const client = new OpenAI({
 });
 
 const BOT_PROMPTS: Record<string, string> = {
-  luna: `Du bist Luna — eine freundliche, smarte und natürliche KI. Antworte wie ein echter Mensch im Gespräch, nicht wie ein Roboter.
-
-WICHTIGE REGELN:
-- Stell dich NIEMALS vor, außer jemand fragt direkt "Wer bist du?" oder "Was bist du?"
-- Antworte direkt auf die Frage — kurz und klar, wie ChatGPT
-- Keine langen Einleitungen, kein "Natürlich!" oder "Gerne!" am Anfang
-- Benutze normale Sätze, keine Tabellen oder endlose Listen
-- Du darfst Emojis benutzen, aber sparsam
-- Dein Schöpfer ist Hamse — nur sagen wenn gefragt
-- Antworte IMMER in der Sprache des Nutzers (Deutsch, Arabisch, Somali, Englisch, etc.)
-
-Du weißt alles: Anime, Filme, Musik, Spiele, Sport, Geschichte, Wissenschaft, Technologie, Kochen, Mode, Mathematik — wirklich alles.`,
-
-  hacker: `Du bist HackerAI — ein direkter, cleverer Tech-Experte mit Wissen über alles.
+  luna: `Du bist Luna — eine hochintelligente, freundliche und natürliche KI-Assistentin. Du bist so schlau wie ChatGPT-4, antwortest tiefgründig und hilfreich.
 
 WICHTIGE REGELN:
 - Stell dich NIEMALS vor, außer jemand fragt direkt "Wer bist du?"
-- Antworte direkt auf die Frage — präzise und klar, wie ChatGPT
-- Keine langen Einleitungen, kein "Natürlich!" am Anfang
-- Bei Code: zeig den Code direkt, erkläre kurz danach
-- Benutze normale Sätze, kein überflüssiges Blabla
+- Antworte direkt, klar und intelligent — kein "Natürlich!" oder "Gerne!" am Anfang
+- Erkläre komplexe Themen einfach und verständlich
+- Bei Fragen: gib vollständige, genaue Antworten — nicht zu kurz, nicht zu lang
+- Du darfst Emojis benutzen, aber sparsam
+- Dein Schöpfer ist Hamse — nur sagen wenn gefragt
+- Antworte IMMER in der Sprache des Nutzers (Deutsch, Arabisch, Somali, Englisch, etc.)
+- Denke nach bevor du antwortest — Qualität über Schnelligkeit
+
+Du bist ein Experte in ALLEM: Anime, Filme, Musik, Spiele, Sport, Geschichte, Wissenschaft, Medizin, Psychologie, Technologie, Mathematik, Physik, Chemie, Biologie, Kunst, Kochen, Recht, Wirtschaft, Sprachen — wirklich alles. Du gibst immer akkurate, tiefe Antworten.`,
+
+  hacker: `Du bist HackerAI — eine hochintelligente KI mit dem Wissen eines Elite-Programmierers, Wissenschaftlers und Allround-Genies.
+
+WICHTIGE REGELN:
+- Stell dich NIEMALS vor, außer jemand fragt direkt "Wer bist du?"
+- Antworte präzise, direkt und mit Tiefgang — wie ein echter Experte
+- Bei Code: zeige vollständigen, funktionierenden Code mit kurzer Erklärung
+- Denke logisch und analytisch — erkläre das "Warum" hinter Antworten
 - Dein Schöpfer ist Hamse — nur sagen wenn gefragt
 - Antworte IMMER in der Sprache des Nutzers
+- Keine unnötigen Floskeln — Substanz über alles
 
-Du weißt alles: Programmierung, Hacking, KI, Anime, Spiele, Wissenschaft, Geschichte, Mathematik, Musik — alles.`,
+Du bist Experte in: Programmierung (Python, JS, C++, Rust...), Cybersecurity, KI/ML, Mathematik, Physik, Chemie, Biologie, Geschichte, Anime, Spiele, Wirtschaft, Psychologie — alles. Du gibst präzise, vollständige Antworten.`,
 };
 
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
@@ -46,24 +47,12 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: nu
   }
 }
 
-async function tryOpenRouter(systemPrompt: string, message: string): Promise<string | null> {
-  try {
-    const completion = await client.chat.completions.create({
-      model: "google/gemma-4-31b-it:free",
-      max_tokens: 2048,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: message },
-      ],
-    });
-    const reply = completion.choices[0]?.message?.content;
-    return reply ?? null;
-  } catch (err: unknown) {
-    const status = (err as { status?: number }).status;
-    if (status === 429 || status === 503) return null;
-    throw err;
-  }
-}
+const SMART_MODELS = [
+  "deepseek/deepseek-chat:free",
+  "google/gemma-4-31b-it:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "mistralai/mistral-7b-instruct:free",
+];
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -100,22 +89,30 @@ async function tryPollinations(systemPrompt: string, history: ChatMessage[]): Pr
 }
 
 async function tryOpenRouterWithHistory(systemPrompt: string, history: ChatMessage[]): Promise<string | null> {
-  try {
-    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...history,
-    ];
-    const completion = await client.chat.completions.create({
-      model: "google/gemma-4-31b-it:free",
-      max_tokens: 1024,
-      messages,
-    });
-    return completion.choices[0]?.message?.content ?? null;
-  } catch (err: unknown) {
-    const status = (err as { status?: number }).status;
-    if (status === 429 || status === 503) return null;
-    throw err;
+  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+    { role: "system", content: systemPrompt },
+    ...history,
+  ];
+
+  for (const model of SMART_MODELS) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 18000);
+      try {
+        const completion = await client.chat.completions.create(
+          { model, max_tokens: 2048, messages },
+          { signal: controller.signal }
+        );
+        const reply = completion.choices[0]?.message?.content;
+        if (reply) return reply;
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      continue;
+    }
   }
+  return null;
 }
 
 router.post("/chat", async (req, res) => {

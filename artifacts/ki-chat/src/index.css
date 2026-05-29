@@ -76,7 +76,12 @@
 
 @layer base {
   * { @apply border-border; box-sizing: border-box; }
-  body { @apply font-sans antialiased; background: #080815; color: rgba(255,255,255,0.9); margin: 0; }
+  body {
+    @apply font-sans antialiased;
+    background: #080815;
+    color: rgba(255,255,255,0.9);
+    margin: 0;
+  }
 }
 
 @keyframes lh-float {

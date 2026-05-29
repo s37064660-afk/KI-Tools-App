@@ -1,3 +1,40 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+  <rect width="180" height="180" rx="36" fill="#0a0a1a"/>
+  <defs>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e8d5ff"/>
+      <stop offset="60%" stop-color="#c4a0f0"/>
+      <stop offset="100%" stop-color="#9b6fd4"/>
+    </radialGradient>
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="white"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Stars -->
+  <circle cx="30" cy="30" r="1.5" fill="white" opacity="0.8"/>
+  <circle cx="150" cy="25" r="1" fill="white" opacity="0.6"/>
+  <circle cx="160" cy="70" r="1.5" fill="white" opacity="0.7"/>
+  <circle cx="20" cy="140" r="1" fill="white" opacity="0.5"/>
+  <circle cx="45" cy="155" r="1.5" fill="white" opacity="0.8"/>
+  <circle cx="140" cy="150" r="1" fill="white" opacity="0.6"/>
+  <circle cx="165" cy="130" r="1" fill="white" opacity="0.5"/>
+  <circle cx="15" cy="80" r="1" fill="white" opacity="0.7"/>
+  <!-- Moon glow halo -->
+  <circle cx="95" cy="88" r="55" fill="#7c3aed" opacity="0.15"/>
+  <circle cx="95" cy="88" r="45" fill="#9b6fd4" opacity="0.12"/>
+  <!-- Full moon circle -->
+  <circle cx="95" cy="88" r="40" fill="url(#moonGlow)" filter="url(#glow)"/>
+  <!-- Crescent shadow (makes it a crescent moon) -->
+  <circle cx="110" cy="80" r="33" fill="#0a0a1a"/>
+  <!-- Crater details on visible part -->
+  <circle cx="68" cy="78" r="3.5" fill="#b890e8" opacity="0.4"/>
+  <circle cx="72" cy="100" r="2" fill="#b890e8" opacity="0.3"/>
+  <circle cx="60" cy="95" r="1.5" fill="#c9a8f5" opacity="0.35"/>
+  <!-- Purple accent glow line -->
+  <circle cx="95" cy="88" r="40" fill="none" stroke="#a855f7" stroke-width="0.5" opacity="0.4"/>
 </svg>

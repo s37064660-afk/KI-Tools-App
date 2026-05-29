@@ -282,12 +282,19 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
   return (
     <div
       className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{ background: "linear-gradient(145deg, #040410 0%, #080815 50%, #060612 100%)" }}
+      style={{
+        background: "#040410",
+        backgroundImage: "url('/moon-bg.jpg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center top",
+        backgroundRepeat: "no-repeat",
+      }}
     >
+      {/* Dark overlay so text stays readable */}
+      <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(180deg, rgba(4,4,16,0.55) 0%, rgba(4,4,16,0.75) 60%, rgba(4,4,16,0.92) 100%)" }} />
       <ParticleField />
-      {/* Orbs */}
-      <div className="absolute pointer-events-none" style={{ top: "15%", left: "-10%", width: 500, height: 500, background: "radial-gradient(circle, rgba(168,85,247,0.12) 0%, transparent 70%)", filter: "blur(40px)" }} />
-      <div className="absolute pointer-events-none" style={{ bottom: "15%", right: "-10%", width: 400, height: 400, background: "radial-gradient(circle, rgba(6,182,212,0.1) 0%, transparent 70%)", filter: "blur(40px)" }} />
+      {/* Purple glow at bottom */}
+      <div className="absolute pointer-events-none" style={{ bottom: "0%", left: "50%", transform: "translateX(-50%)", width: 600, height: 300, background: "radial-gradient(ellipse, rgba(168,85,247,0.18) 0%, transparent 70%)", filter: "blur(30px)" }} />
 
       <div className="relative z-10 w-full max-w-sm mx-auto px-4 lh-slide-up">
         {/* Logo */}

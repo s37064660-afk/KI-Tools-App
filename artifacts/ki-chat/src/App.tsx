@@ -226,7 +226,7 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
     onLogout();
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!input.trim()) return;
 
     const userMsg: Message = {
@@ -239,13 +239,15 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
     setInput("");
     setIsTyping(true);
 
-    setTimeout(() => {
-      let botResponse = "";
-      if (activeBot === "luna") {
-        botResponse = `✨ Luna sagt: "${userMsg.text}" klingt interessant!`;
-      } else {
-        botResponse = `💻 HackerAI analysiert: ${userMsg.text}`;
-      }
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userMsg.text, bot: activeBot }),
+      });
+
+      const data = await res.json() as { reply?: string; error?: string };
+      const botResponse = data.reply ?? data.error ?? "Keine Antwort erhalten.";
 
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
@@ -253,8 +255,16 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
         text: botResponse,
         botId: activeBot
       }]);
+    } catch {
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        sender: "bot",
+        text: "Verbindungsfehler — bitte versuche es erneut.",
+        botId: activeBot
+      }]);
+    } finally {
       setIsTyping(false);
-    }, 1200);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

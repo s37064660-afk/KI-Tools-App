@@ -1,1 +1,2 @@
-- [External free AI/media APIs](external-free-apis.md) — StreamElements TTS is dead (401); use browser speechSynthesis; Pollinations image needs model=flux; chat races OpenRouter+Pollinations.
+- [Chat history persistence](chat-history-persistence.md) — server is source of truth; localStorage cache key MUST be user-scoped (from JWT) to avoid cross-user leakage; initial sync must deterministically upload local-only history.
+- [External free APIs](external-free-apis.md) — TTS/image/chat free-API lessons (Pollinations, OpenRouter free tier, browser TTS).

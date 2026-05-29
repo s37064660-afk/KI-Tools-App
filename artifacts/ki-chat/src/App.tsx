@@ -114,7 +114,18 @@ interface Message {
 
 const QUALITY = "3D render, octane render, unreal engine 5, ultra detailed, hyperrealistic, 8k, volumetric lighting, ray tracing, depth of field, vibrant colors, modern, cinematic, trending on artstation, masterpiece";
 
-const CHAT_STORAGE_KEY = "ki-chat-messages";
+const CHAT_STORAGE_PREFIX = "ki-chat-messages";
+
+function chatStorageKey(): string {
+  const token = localStorage.getItem("ki-token");
+  if (!token) return `${CHAT_STORAGE_PREFIX}:anon`;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    return `${CHAT_STORAGE_PREFIX}:${payload.id ?? "anon"}`;
+  } catch {
+    return `${CHAT_STORAGE_PREFIX}:anon`;
+  }
+}
 
 function extractImagePrompt(text: string): string {
   let p = text.trim();
@@ -421,10 +432,12 @@ function AuthScreen({ onLogin }: { onLogin: (token: string, role: string) => voi
 /* ─── Main Chat App ─── */
 function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: string }) {
   const { toast } = useToast();
+  const storageKeyRef = useRef(chatStorageKey());
+  const storageKey = storageKeyRef.current;
   const [activeBot, setActiveBot] = useState<BotId>("luna");
   const [messages, setMessages] = useState<Message[]>(() => {
     try {
-      const saved = localStorage.getItem(CHAT_STORAGE_KEY);
+      const saved = localStorage.getItem(storageKeyRef.current);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -453,12 +466,55 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
 
   useEffect(() => {
     try {
-      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+      localStorage.setItem(storageKey, JSON.stringify(messages.slice(-100)));
     } catch { /* ignore quota */ }
+  }, [messages, storageKey]);
+
+  const syncReadyRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("ki-token");
+    if (!token) { syncReadyRef.current = true; return; }
+    const localAtMount = messages;
+    fetch("/api/chat/history", { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { messages?: Message[] } | null) => {
+        if (data && Array.isArray(data.messages)) {
+          if (data.messages.length > 0) {
+            setMessages(data.messages);
+          } else if (localAtMount.length > 0) {
+            void fetch("/api/chat/history", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ messages: localAtMount.slice(-200) }),
+            }).catch(() => { /* ignore */ });
+          }
+        }
+      })
+      .catch(() => { /* offline — keep local cache */ })
+      .finally(() => { syncReadyRef.current = true; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!syncReadyRef.current) return;
+    const token = localStorage.getItem("ki-token");
+    if (!token) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void fetch("/api/chat/history", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ messages: messages.slice(-200) }),
+      }).catch(() => { /* ignore */ });
+    }, 1000);
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
   }, [messages]);
 
   const handleLogout = () => {
     localStorage.removeItem("ki-auth");
+    localStorage.removeItem(storageKey);
     onLogout();
   };
 
@@ -954,6 +1010,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem(chatStorageKey());
     localStorage.removeItem("ki-token");
     setIsLoggedIn(false);
     setUserRole("user");

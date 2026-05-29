@@ -131,12 +131,13 @@ router.post("/chat", async (req, res) => {
   const chatHistory: ChatMessage[] = [...(history ?? []), { role: "user", content: message }];
 
   try {
-    let reply = await tryOpenRouterWithHistory(systemPrompt, chatHistory);
-
-    if (!reply) {
-      req.log.info("OpenRouter nicht verfügbar — Pollinations Fallback");
-      reply = await tryPollinations(systemPrompt, chatHistory);
-    }
+    const reply = await Promise.any([
+      tryOpenRouterWithHistory(systemPrompt, chatHistory).then((r) => {
+        if (!r) throw new Error("no reply");
+        return r;
+      }),
+      tryPollinations(systemPrompt, chatHistory),
+    ]);
 
     res.json({ reply });
   } catch (err) {

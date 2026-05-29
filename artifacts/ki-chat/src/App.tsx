@@ -138,7 +138,7 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
         <div className="h-16 w-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 border border-primary/20 shadow-[0_0_15px_rgba(var(--primary),0.2)]">
           <TerminalSquare className="w-8 h-8 text-primary" />
         </div>
-        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">KI Chat</h1>
+        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h1>
         <p className="text-muted-foreground mt-2">Das Premium-KI-Erlebnis</p>
       </div>
 
@@ -320,7 +320,7 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
             <TerminalSquare className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h2 className="font-bold text-lg tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">KI Chat</h2>
+            <h2 className="font-bold text-lg tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h2>
             <p className="text-xs text-muted-foreground">Version 1.0.0</p>
           </div>
         </div>

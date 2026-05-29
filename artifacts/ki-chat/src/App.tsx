@@ -17,62 +17,75 @@ function cleanForSpeech(text: string): string {
     .slice(0, 500);
 }
 
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    const existing = window.speechSynthesis.getVoices();
+    if (existing.length > 0) {
+      resolve(existing);
+      return;
+    }
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.onvoiceschanged = finish;
+    setTimeout(finish, 1000);
+  });
+}
+
+function pickVoice(voices: SpeechSynthesisVoice[], botId: string): SpeechSynthesisVoice | undefined {
+  const german = voices.filter((v) => v.lang.toLowerCase().startsWith("de"));
+  const pool = german.length > 0 ? german : voices;
+  if (botId === "luna") {
+    return (
+      pool.find((v) => /anna|lisa|klara|sarah|julia|maria|petra|female|frau/i.test(v.name)) ||
+      pool[0]
+    );
+  }
+  return (
+    pool.find((v) => /hans|markus|max|thomas|daniel|male|herr|stefan/i.test(v.name)) ||
+    pool[0]
+  );
+}
+
 function useSpeech() {
   const [speaking, setSpeaking] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
-    }
     window.speechSynthesis.cancel();
     setSpeaking(null);
   }, []);
 
-  const speakFallback = useCallback((clean: string, msgId: string, botId: string) => {
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "de-DE";
-    utterance.pitch = botId === "luna" ? 1.2 : 0.8;
-    utterance.rate = 1.05;
-    const voices = window.speechSynthesis.getVoices();
-    const voice = botId === "luna"
-      ? voices.find((v) => v.lang.startsWith("de") && /anna|lisa|klara|sarah|julia|maria|female/i.test(v.name)) || voices.find((v) => v.lang.startsWith("de"))
-      : voices.find((v) => v.lang.startsWith("de") && /hans|markus|max|thomas|daniel/i.test(v.name)) || voices.find((v) => v.lang.startsWith("de"));
-    if (voice) utterance.voice = voice;
-    utterance.onstart = () => setSpeaking(msgId);
-    utterance.onend = () => setSpeaking(null);
-    utterance.onerror = () => setSpeaking(null);
-    window.speechSynthesis.speak(utterance);
-  }, []);
+  const speak = useCallback(
+    (text: string, msgId: string, botId: string) => {
+      if (speaking === msgId) {
+        stopAudio();
+        return;
+      }
+      window.speechSynthesis.cancel();
 
-  const speak = useCallback((text: string, msgId: string, botId: string) => {
-    if (speaking === msgId) { stopAudio(); return; }
-    stopAudio();
+      const clean = cleanForSpeech(text);
+      if (!clean) return;
 
-    const clean = cleanForSpeech(text);
-    if (!clean) return;
+      setSpeaking(msgId);
 
-    setSpeaking(msgId);
-
-    const voice = botId === "luna" ? "Marlene" : "Hans";
-    const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(clean)}`;
-
-    const audio = new Audio(url);
-    audioRef.current = audio;
-
-    audio.onended = () => { audioRef.current = null; setSpeaking(null); };
-    audio.onerror = () => {
-      audioRef.current = null;
-      speakFallback(clean, msgId, botId);
-    };
-
-    audio.play().catch(() => {
-      audioRef.current = null;
-      speakFallback(clean, msgId, botId);
-    });
-  }, [speaking, stopAudio, speakFallback]);
+      void loadVoices().then((voices) => {
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.lang = "de-DE";
+        utterance.pitch = botId === "luna" ? 1.25 : 0.75;
+        utterance.rate = 1.0;
+        const voice = pickVoice(voices, botId);
+        if (voice) utterance.voice = voice;
+        utterance.onend = () => setSpeaking(null);
+        utterance.onerror = () => setSpeaking(null);
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      });
+    },
+    [speaking, stopAudio]
+  );
 
   return { speaking, speak, stop: stopAudio };
 }

@@ -233,37 +233,44 @@ function VideoSlideshow({ frames, prompt }: { frames: string[]; prompt: string }
 }
 
 /* ─── Login Screen ─── */
-function AuthScreen({ onLogin }: { onLogin: () => void }) {
+function AuthScreen({ onLogin }: { onLogin: (token: string, role: string) => void }) {
   const { toast } = useToast();
   const [tab, setTab] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const users: Record<string, string> = JSON.parse(localStorage.getItem("ki-users") || "{}");
-    if (users[email] && users[email] === password) {
-      localStorage.setItem("ki-auth", email);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+      const data = await res.json() as { token?: string; user?: { role: string }; error?: string };
+      if (!res.ok) { toast({ title: "Fehler", description: data.error ?? "Anmeldung fehlgeschlagen.", variant: "destructive" }); return; }
+      localStorage.setItem("ki-token", data.token!);
       toast({ title: "Willkommen zurück! 🌙" });
-      onLogin();
-    } else {
-      toast({ title: "Fehler", description: "Ungültige E-Mail oder Passwort.", variant: "destructive" });
-    }
+      onLogin(data.token!, data.user!.role);
+    } catch {
+      toast({ title: "Fehler", description: "Verbindungsfehler.", variant: "destructive" });
+    } finally { setLoading(false); }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) { toast({ title: "Fehler", description: "Passwort muss min. 6 Zeichen lang sein.", variant: "destructive" }); return; }
     if (password !== confirmPassword) { toast({ title: "Fehler", description: "Passwörter stimmen nicht überein.", variant: "destructive" }); return; }
-    const users: Record<string, string> = JSON.parse(localStorage.getItem("ki-users") || "{}");
-    if (users[email]) { toast({ title: "Fehler", description: "E-Mail wird bereits verwendet.", variant: "destructive" }); return; }
-    users[email] = password;
-    localStorage.setItem("ki-users", JSON.stringify(users));
-    toast({ title: "Registrierung erfolgreich! ✨", description: "Du kannst dich jetzt anmelden." });
-    setTab("login");
-    setPassword("");
-    setConfirmPassword("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+      const data = await res.json() as { token?: string; user?: { role: string }; error?: string };
+      if (!res.ok) { toast({ title: "Fehler", description: data.error ?? "Registrierung fehlgeschlagen.", variant: "destructive" }); return; }
+      localStorage.setItem("ki-token", data.token!);
+      toast({ title: "Registrierung erfolgreich! ✨" });
+      onLogin(data.token!, data.user!.role);
+    } catch {
+      toast({ title: "Fehler", description: "Verbindungsfehler.", variant: "destructive" });
+    } finally { setLoading(false); }
   };
 
   const inputStyle: React.CSSProperties = {
@@ -347,10 +354,11 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
               )}
               <button
                 type="submit"
+                disabled={loading}
                 className="w-full py-3.5 rounded-2xl text-sm font-bold text-white transition-all relative overflow-hidden mt-2"
-                style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7, #06b6d4)", boxShadow: "0 4px 20px rgba(168,85,247,0.4)", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+                style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7, #06b6d4)", boxShadow: "0 4px 20px rgba(168,85,247,0.4)", border: "none", cursor: loading ? "wait" : "pointer", fontFamily: "inherit", opacity: loading ? 0.75 : 1 }}
               >
-                {tab === "login" ? "Anmelden →" : "Konto erstellen →"}
+                {loading ? "Bitte warten..." : (tab === "login" ? "Anmelden →" : "Konto erstellen →")}
               </button>
             </form>
           </div>
@@ -364,7 +372,7 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
 }
 
 /* ─── Main Chat App ─── */
-function MainApp({ onLogout }: { onLogout: () => void }) {
+function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: string }) {
   const { toast } = useToast();
   const [activeBot, setActiveBot] = useState<BotId>("luna");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -375,6 +383,7 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bot = BOTS[activeBot];
   const { speaking, speak } = useSpeech();
+  const isOwner = userRole === "owner";
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -563,7 +572,19 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
       </div>
 
       {/* Bottom */}
-      <div className="p-4 space-y-1 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="p-4 space-y-2 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+        {/* Owner badge */}
+        {isOwner && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "linear-gradient(135deg, rgba(168,85,247,0.15), rgba(6,182,212,0.1))", border: "1px solid rgba(168,85,247,0.3)" }}>
+            <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black" style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7)", color: "white", boxShadow: "0 2px 10px rgba(168,85,247,0.5)" }}>
+              H
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-bold" style={{ color: "white" }}>Hamse</div>
+              <div className="text-[10px] font-semibold" style={{ color: "#a855f7" }}>👑 Owner</div>
+            </div>
+          </div>
+        )}
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all"
@@ -826,15 +847,39 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
 /* ─── Root ─── */
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userRole, setUserRole] = useState("user");
 
   useEffect(() => {
     document.documentElement.classList.add("dark");
-    if (localStorage.getItem("ki-auth")) setIsLoggedIn(true);
+    const token = localStorage.getItem("ki-token");
+    if (token) {
+      fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => r.ok ? r.json() : null)
+        .then((data: { role?: string } | null) => {
+          if (data) { setUserRole(data.role ?? "user"); setIsLoggedIn(true); }
+          else { localStorage.removeItem("ki-token"); }
+        })
+        .catch(() => localStorage.removeItem("ki-token"));
+    }
   }, []);
+
+  const handleLogin = (token: string, role: string) => {
+    localStorage.setItem("ki-token", token);
+    setUserRole(role);
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("ki-token");
+    setIsLoggedIn(false);
+    setUserRole("user");
+  };
 
   return (
     <>
-      {isLoggedIn ? <MainApp onLogout={() => setIsLoggedIn(false)} /> : <AuthScreen onLogin={() => setIsLoggedIn(true)} />}
+      {isLoggedIn
+        ? <MainApp onLogout={handleLogout} userRole={userRole} />
+        : <AuthScreen onLogin={handleLogin} />}
       <Toaster />
     </>
   );

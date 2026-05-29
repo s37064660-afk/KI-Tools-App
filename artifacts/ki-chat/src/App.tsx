@@ -112,6 +112,32 @@ interface Message {
   timestamp: number;
 }
 
+const QUALITY = "3D render, octane render, unreal engine 5, ultra detailed, hyperrealistic, 8k, volumetric lighting, ray tracing, depth of field, vibrant colors, modern, cinematic, trending on artstation, masterpiece";
+
+const CHAT_STORAGE_KEY = "ki-chat-messages";
+
+function extractImagePrompt(text: string): string {
+  let p = text.trim();
+  p = p.replace(/^(bitte\s+)?(kannst du\s+)?(mir\s+)?(bitte\s+)?(kannst du\s+)?/i, "");
+  p = p.replace(/^(erstelle|erstell|generiere|generier|mache|mach|zeichne|zeichen|male|mal|gib mir|gibmir|zeige mir|zeig mir|create|draw|generate|paint|design|entwirf|entwerfe|show me|give me)\s+/i, "");
+  p = p.replace(/^(mir\s+)?(ein|eine|einen|me|a|an|the|das|der|die)\s+/i, "");
+  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\s+(von|vom|of|from|mit|with|über|ueber)\s+/i, "");
+  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\s*[:,]?\s*/i, "");
+  return p.trim();
+}
+
+function detectImageRequest(text: string): string | null {
+  const lower = text.toLowerCase();
+  const hasNoun = /\b(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\b/.test(lower);
+  const hasVerb = /\b(erstelle|erstell|generiere|generier|mache|mach|zeichne|zeichnen|create|draw|generate|paint|design|entwirf|entwerfe)\b/.test(lower);
+  const directPhrase = /(bild von|bild mit|foto von|foto mit|mal mir|male mir|zeichne mir|picture of|image of|draw me|create an image|generate an image|make an image)/.test(lower);
+  if (directPhrase || (hasNoun && hasVerb)) {
+    const p = extractImagePrompt(text);
+    return p.length > 1 ? p : text;
+  }
+  return null;
+}
+
 const BOTS = {
   luna: {
     id: "luna" as BotId,
@@ -396,7 +422,22 @@ function AuthScreen({ onLogin }: { onLogin: (token: string, role: string) => voi
 function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: string }) {
   const { toast } = useToast();
   const [activeBot, setActiveBot] = useState<BotId>("luna");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = localStorage.getItem(CHAT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (m): m is Message =>
+              m && typeof m.id === "string" && typeof m.text === "string" &&
+              (m.sender === "user" || m.sender === "bot")
+          );
+        }
+      }
+    } catch { /* ignore */ }
+    return [];
+  });
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -410,10 +451,33 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isTyping]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+    } catch { /* ignore quota */ }
+  }, [messages]);
+
   const handleLogout = () => {
     localStorage.removeItem("ki-auth");
     onLogout();
   };
+
+  const runImageGeneration = useCallback((prompt: string) => {
+    setIsTyping(true);
+    const seed = Math.floor(Math.random() * 99999);
+    const fullPrompt = `${prompt}, ${QUALITY}`;
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&seed=${seed}`;
+    const img = new window.Image();
+    img.onload = () => {
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: "Hier ist dein Bild! ✨", botId: activeBot, imageUrl, timestamp: Date.now() }]);
+      setIsTyping(false);
+    };
+    img.onerror = () => {
+      toast({ title: "Fehler", description: "Bild konnte nicht erstellt werden.", variant: "destructive" });
+      setIsTyping(false);
+    };
+    img.src = imageUrl;
+  }, [activeBot, toast]);
 
   const handleSend = useCallback(async () => {
     if (!input.trim() || isTyping) return;
@@ -422,6 +486,13 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     const userMsg: Message = { id: Date.now().toString(), sender: "user", text, timestamp: Date.now() };
     setMessages((m) => [...m, userMsg]);
+
+    const imagePrompt = detectImageRequest(text);
+    if (imagePrompt) {
+      runImageGeneration(imagePrompt);
+      return;
+    }
+
     setIsTyping(true);
     try {
       const history = messages
@@ -441,7 +512,7 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     } finally {
       setIsTyping(false);
     }
-  }, [input, isTyping, activeBot, messages]);
+  }, [input, isTyping, activeBot, messages, runImageGeneration]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
@@ -453,26 +524,11 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
   };
 
-  const QUALITY = "3D render, octane render, unreal engine 5, ultra detailed, hyperrealistic, 8k, volumetric lighting, ray tracing, depth of field, vibrant colors, modern, cinematic, trending on artstation, masterpiece";
-
   const generateImage = () => {
     const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
     if (!prompt) return;
     setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎨 Bild generieren: ${prompt}`, timestamp: Date.now() }]);
-    setIsTyping(true);
-    const seed = Math.floor(Math.random() * 99999);
-    const fullPrompt = `${prompt}, ${QUALITY}`;
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&seed=${seed}`;
-    const img = new window.Image();
-    img.onload = () => {
-      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Hier ist dein Bild! ✨`, botId: activeBot, imageUrl, timestamp: Date.now() }]);
-      setIsTyping(false);
-    };
-    img.onerror = () => {
-      toast({ title: "Fehler", description: "Bild konnte nicht erstellt werden.", variant: "destructive" });
-      setIsTyping(false);
-    };
-    img.src = imageUrl;
+    runImageGeneration(prompt);
   };
 
   const generateVideo = () => {

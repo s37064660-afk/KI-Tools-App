@@ -1,63 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/textarea";
-import { Send, Moon, Sun, TerminalSquare, Sparkles, MessageSquare, PlusCircle, LogOut, Code, Video, Image as ImageIcon } from "lucide-react";
+import { Toaster } from "@/components/ui/toaster";
 
 type BotId = "luna" | "hacker";
-
-function VideoSlideshow({ frames }: { frames: string[] }) {
-  const [current, setCurrent] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (playing) {
-      intervalRef.current = setInterval(() => {
-        setCurrent(prev => (prev + 1) % frames.length);
-      }, 800);
-    }
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [playing, frames.length]);
-
-  return (
-    <div className="mt-3 rounded-lg overflow-hidden border border-border bg-black">
-      <div className="relative aspect-video">
-        {frames.map((url, i) => (
-          <img
-            key={i}
-            src={url}
-            alt={`Frame ${i + 1}`}
-            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
-            style={{ opacity: i === current ? 1 : 0 }}
-          />
-        ))}
-        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
-          {frames.map((_, i) => (
-            <div key={i} className={`h-1 w-5 rounded-full transition-all ${i === current ? "bg-white" : "bg-white/30"}`} />
-          ))}
-        </div>
-      </div>
-      <div className="flex items-center gap-2 px-3 py-2 bg-black/80">
-        <button
-          onClick={() => setPlaying(p => !p)}
-          className="text-white text-xs px-2 py-1 rounded bg-white/10 hover:bg-white/20"
-        >
-          {playing ? "⏸ Pause" : "▶ Play"}
-        </button>
-        <span className="text-white/50 text-xs">{current + 1} / {frames.length} Frames</span>
-      </div>
-    </div>
-  );
-}
 
 interface Message {
   id: string;
@@ -66,85 +11,164 @@ interface Message {
   botId?: BotId;
   imageUrl?: string;
   videoFrames?: string[];
+  timestamp: number;
 }
 
 const BOTS = {
   luna: {
     id: "luna" as BotId,
     name: "Luna",
-    description: "Kreative KI-Assistentin",
-    avatar: "✨",
+    desc: "Kreative KI-Assistentin",
     image: "/luna-avatar.png",
-    color: "text-primary"
+    color: "#a855f7",
+    glow: "rgba(168,85,247,0.35)",
+    gradFrom: "#7c3aed",
+    gradTo: "#a855f7",
+    emoji: "🌙",
   },
   hacker: {
     id: "hacker" as BotId,
     name: "HackerAI",
-    description: "Code & Technik Spezialist",
-    avatar: "💻",
+    desc: "Code & Technik Spezialist",
     image: "/hacker-avatar.png",
-    color: "text-accent"
-  }
+    color: "#06b6d4",
+    glow: "rgba(6,182,212,0.35)",
+    gradFrom: "#0891b2",
+    gradTo: "#06b6d4",
+    emoji: "💻",
+  },
 };
 
-export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [isDark, setIsDark] = useState(true);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("ki-theme");
-    if (savedTheme === "light") {
-      setIsDark(false);
-      document.documentElement.classList.remove("dark");
-    } else {
-      document.documentElement.classList.add("dark");
-    }
-
-    const auth = localStorage.getItem("ki-auth");
-    if (auth) {
-      setIsLoggedIn(true);
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    setIsDark(!isDark);
-    if (!isDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("ki-theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("ki-theme", "light");
-    }
-  };
-
+/* ─── Particle background ─── */
+function ParticleField() {
+  const particles = Array.from({ length: 25 }, (_, i) => ({
+    id: i,
+    size: Math.random() * 3 + 1,
+    left: Math.random() * 100,
+    top: Math.random() * 100,
+    color: i % 3 === 0 ? "#a855f7" : i % 3 === 1 ? "#06b6d4" : "#ffffff",
+    opacity: Math.random() * 0.5 + 0.1,
+    dur: Math.random() * 8 + 4,
+    delay: Math.random() * 5,
+  }));
   return (
-    <TooltipProvider>
-      <div className="min-h-screen w-full flex flex-col bg-background text-foreground transition-colors duration-300">
-        {!isLoggedIn ? (
-          <AuthScreen onLogin={() => setIsLoggedIn(true)} />
-        ) : (
-          <MainApp onLogout={() => setIsLoggedIn(false)} isDark={isDark} toggleTheme={toggleTheme} />
-        )}
-      </div>
-      <Toaster />
-    </TooltipProvider>
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {particles.map((p) => (
+        <div
+          key={p.id}
+          className="absolute rounded-full lh-float"
+          style={{
+            width: p.size,
+            height: p.size,
+            left: `${p.left}%`,
+            top: `${p.top}%`,
+            background: p.color,
+            opacity: p.opacity,
+            "--dur": `${p.dur}s`,
+            "--delay": `${p.delay}s`,
+          } as React.CSSProperties}
+        />
+      ))}
+    </div>
   );
 }
 
+/* ─── Video Slideshow ─── */
+function VideoSlideshow({ frames, prompt }: { frames: string[]; prompt: string }) {
+  const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (playing) {
+      intervalRef.current = setInterval(() => setCurrent((p) => (p + 1) % frames.length), 900);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [playing, frames.length]);
+
+  return (
+    <div className="mt-3 rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(168,85,247,0.3)", background: "#000" }}>
+      <div className="relative" style={{ paddingBottom: "56.25%" }}>
+        {frames.map((url, i) => (
+          <img
+            key={i}
+            src={url}
+            alt={`Frame ${i + 1}`}
+            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
+            style={{ opacity: i === current ? 1 : 0 }}
+          />
+        ))}
+        {/* Overlay */}
+        <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 40%)" }} />
+        {/* Progress bar */}
+        <div className="absolute bottom-0 left-0 right-0 h-0.5" style={{ background: "rgba(255,255,255,0.1)" }}>
+          <div
+            className="h-full"
+            style={{
+              background: "linear-gradient(90deg, #a855f7, #06b6d4)",
+              width: `${((current + 1) / frames.length) * 100}%`,
+              transition: "width 0.9s linear",
+            }}
+          />
+        </div>
+        {/* Frame dots */}
+        <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+          {frames.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrent(i)}
+              className="rounded-full transition-all"
+              style={{
+                width: i === current ? 20 : 6,
+                height: 6,
+                background: i === current ? "linear-gradient(90deg, #a855f7, #06b6d4)" : "rgba(255,255,255,0.4)",
+              }}
+            />
+          ))}
+        </div>
+        {/* Label */}
+        <div className="absolute top-3 left-3">
+          <span className="text-[10px] font-bold px-2 py-1 rounded-full" style={{ background: "rgba(168,85,247,0.8)", color: "white" }}>
+            🎬 KI Video
+          </span>
+        </div>
+      </div>
+      <div
+        className="flex items-center justify-between px-4 py-2.5"
+        style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(10px)" }}
+      >
+        <button
+          onClick={() => setPlaying((p) => !p)}
+          className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full transition-all"
+          style={{ background: playing ? "rgba(168,85,247,0.3)" : "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.15)" }}
+        >
+          {playing ? "⏸ Pause" : "▶ Play"}
+        </button>
+        <span className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>
+          {current + 1} / {frames.length} Szenen
+        </span>
+        <span className="text-xs truncate max-w-[120px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+          &quot;{prompt}&quot;
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Login Screen ─── */
 function AuthScreen({ onLogin }: { onLogin: () => void }) {
   const { toast } = useToast();
+  const [tab, setTab] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    const stored = localStorage.getItem("ki-users");
-    const users = stored ? JSON.parse(stored) : {};
-    
+    const users: Record<string, string> = JSON.parse(localStorage.getItem("ki-users") || "{}");
     if (users[email] && users[email] === password) {
       localStorage.setItem("ki-auth", email);
-      toast({ title: "Willkommen zurück!", description: "Erfolgreich eingeloggt." });
+      toast({ title: "Willkommen zurück! 🌙" });
       onLogin();
     } else {
       toast({ title: "Fehler", description: "Ungültige E-Mail oder Passwort.", variant: "destructive" });
@@ -153,119 +177,122 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) {
-      toast({ title: "Fehler", description: "Passwort muss mindestens 6 Zeichen lang sein.", variant: "destructive" });
-      return;
-    }
-    if (password !== confirmPassword) {
-      toast({ title: "Fehler", description: "Passwörter stimmen nicht überein.", variant: "destructive" });
-      return;
-    }
-
-    const stored = localStorage.getItem("ki-users");
-    const users = stored ? JSON.parse(stored) : {};
-    
-    if (users[email]) {
-      toast({ title: "Fehler", description: "E-Mail wird bereits verwendet.", variant: "destructive" });
-      return;
-    }
-
+    if (password.length < 6) { toast({ title: "Fehler", description: "Passwort muss min. 6 Zeichen lang sein.", variant: "destructive" }); return; }
+    if (password !== confirmPassword) { toast({ title: "Fehler", description: "Passwörter stimmen nicht überein.", variant: "destructive" }); return; }
+    const users: Record<string, string> = JSON.parse(localStorage.getItem("ki-users") || "{}");
+    if (users[email]) { toast({ title: "Fehler", description: "E-Mail wird bereits verwendet.", variant: "destructive" }); return; }
     users[email] = password;
     localStorage.setItem("ki-users", JSON.stringify(users));
-    toast({ title: "Registrierung erfolgreich", description: "Sie können sich jetzt einloggen." });
-    
-    // Switch to login tab - controlled by Shadcn Tabs usually, but here we just clear the form
+    toast({ title: "Registrierung erfolgreich! ✨", description: "Du kannst dich jetzt anmelden." });
+    setTab("login");
     setPassword("");
     setConfirmPassword("");
   };
 
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center p-4">
-      <div className="mb-8 flex flex-col items-center">
-        <div className="h-16 w-16 rounded-2xl overflow-hidden mb-4 shadow-[0_0_15px_rgba(139,92,246,0.4)]">
-          <img src="/logo.png" alt="Luna.hack Logo" className="w-full h-full object-cover" />
-        </div>
-        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h1>
-        <p className="text-muted-foreground mt-2">Das Premium-KI-Erlebnis</p>
-      </div>
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    background: "rgba(255,255,255,0.05)",
+    border: "1px solid rgba(255,255,255,0.12)",
+    borderRadius: 14,
+    padding: "12px 16px",
+    fontSize: 14,
+    color: "white",
+    outline: "none",
+    transition: "border-color 0.2s",
+    fontFamily: "inherit",
+  };
 
-      <Card className="w-full max-w-md border-primary/10 shadow-xl bg-card/50 backdrop-blur-sm">
-        <Tabs defaultValue="login" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">Anmelden</TabsTrigger>
-            <TabsTrigger value="register">Registrieren</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="login">
-            <form onSubmit={handleLogin}>
-              <CardHeader>
-                <CardTitle>Anmelden</CardTitle>
-                <CardDescription>Melden Sie sich bei Ihrem Konto an.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">E-Mail</Label>
-                  <Input id="email" type="email" placeholder="name@beispiel.de" value={email} onChange={(e) => setEmail(e.target.value)} required className="bg-background/50" />
+  return (
+    <div
+      className="min-h-screen flex items-center justify-center relative overflow-hidden"
+      style={{ background: "linear-gradient(145deg, #040410 0%, #080815 50%, #060612 100%)" }}
+    >
+      <ParticleField />
+      {/* Orbs */}
+      <div className="absolute pointer-events-none" style={{ top: "15%", left: "-10%", width: 500, height: 500, background: "radial-gradient(circle, rgba(168,85,247,0.12) 0%, transparent 70%)", filter: "blur(40px)" }} />
+      <div className="absolute pointer-events-none" style={{ bottom: "15%", right: "-10%", width: 400, height: 400, background: "radial-gradient(circle, rgba(6,182,212,0.1) 0%, transparent 70%)", filter: "blur(40px)" }} />
+
+      <div className="relative z-10 w-full max-w-sm mx-auto px-4 lh-slide-up">
+        {/* Logo */}
+        <div className="flex flex-col items-center mb-8">
+          <div
+            className="w-20 h-20 rounded-2xl mb-4 flex items-center justify-center relative overflow-hidden lh-glow-pulse"
+            style={{ background: "linear-gradient(135deg, #120e22, #0e1828)", border: "1.5px solid rgba(168,85,247,0.5)" }}
+          >
+            <img src="/logo.png" alt="Luna.hack" className="w-full h-full object-cover" />
+            <div className="absolute inset-x-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.9), transparent)", animation: "lh-scan 3s linear infinite" }} />
+          </div>
+          <h1 className="text-4xl font-black tracking-tight lh-shimmer-text">Luna.hack</h1>
+          <p className="text-sm mt-1.5" style={{ color: "rgba(255,255,255,0.35)" }}>Das Premium-KI-Erlebnis</p>
+        </div>
+
+        {/* Card */}
+        <div className="rounded-2xl p-px" style={{ background: "linear-gradient(135deg, rgba(168,85,247,0.5), rgba(6,182,212,0.3), rgba(168,85,247,0.2))" }}>
+          <div className="rounded-[15px] overflow-hidden" style={{ background: "rgba(8,8,21,0.92)", backdropFilter: "blur(20px)" }}>
+            {/* Tabs */}
+            <div className="flex" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+              {(["login", "register"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className="flex-1 py-4 text-sm font-bold transition-all relative"
+                  style={{ color: tab === t ? "#a855f7" : "rgba(255,255,255,0.35)", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  {t === "login" ? "Anmelden" : "Registrieren"}
+                  {tab === t && (
+                    <div className="absolute bottom-0 left-6 right-6 h-0.5 rounded-full" style={{ background: "linear-gradient(90deg, transparent, #a855f7, transparent)" }} />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={tab === "login" ? handleLogin : handleRegister} className="p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.45)" }}>E-Mail</label>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@beispiel.de" required style={inputStyle} onFocus={(e) => (e.target.style.borderColor = "rgba(168,85,247,0.6)")} onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.12)")} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.45)" }}>Passwort</label>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required style={inputStyle} onFocus={(e) => (e.target.style.borderColor = "rgba(168,85,247,0.6)")} onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.12)")} />
+              </div>
+              {tab === "register" && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.45)" }}>Passwort bestätigen</label>
+                  <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required style={inputStyle} onFocus={(e) => (e.target.style.borderColor = "rgba(168,85,247,0.6)")} onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.12)")} />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Passwort</Label>
-                  <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="bg-background/50" />
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button type="submit" className="w-full">Anmelden</Button>
-              </CardFooter>
+              )}
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl text-sm font-bold text-white transition-all relative overflow-hidden mt-2"
+                style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7, #06b6d4)", boxShadow: "0 4px 20px rgba(168,85,247,0.4)", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+              >
+                {tab === "login" ? "Anmelden →" : "Konto erstellen →"}
+              </button>
             </form>
-          </TabsContent>
-          
-          <TabsContent value="register">
-            <form onSubmit={handleRegister}>
-              <CardHeader>
-                <CardTitle>Registrieren</CardTitle>
-                <CardDescription>Erstellen Sie ein neues Konto.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="reg-email">E-Mail</Label>
-                  <Input id="reg-email" type="email" placeholder="name@beispiel.de" value={email} onChange={(e) => setEmail(e.target.value)} required className="bg-background/50" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="reg-password">Passwort</Label>
-                  <Input id="reg-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="bg-background/50" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="reg-confirm">Passwort bestätigen</Label>
-                  <Input id="reg-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className="bg-background/50" />
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button type="submit" variant="secondary" className="w-full">Registrieren</Button>
-              </CardFooter>
-            </form>
-          </TabsContent>
-        </Tabs>
-      </Card>
+          </div>
+        </div>
+        <p className="text-center text-xs mt-4" style={{ color: "rgba(255,255,255,0.2)" }}>
+          Erstellt von <span style={{ color: "rgba(168,85,247,0.7)" }}>Hamse</span> • Luna.hack v2.0
+        </p>
+      </div>
     </div>
   );
 }
 
-function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDark: boolean, toggleTheme: () => void }) {
+/* ─── Main Chat App ─── */
+function MainApp({ onLogout }: { onLogout: () => void }) {
+  const { toast } = useToast();
   const [activeBot, setActiveBot] = useState<BotId>("luna");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bot = BOTS[activeBot];
 
-  const scrollToBottom = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  };
-
   useEffect(() => {
-    scrollToBottom();
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isTyping]);
 
   const handleLogout = () => {
@@ -273,132 +300,81 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
     onLogout();
   };
 
-  const handleSend = async () => {
-    if (!input.trim()) return;
-
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      sender: "user",
-      text: input.trim()
-    };
-
-    setMessages(prev => [...prev, userMsg]);
+  const handleSend = useCallback(async () => {
+    if (!input.trim() || isTyping) return;
+    const text = input.trim();
     setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    const userMsg: Message = { id: Date.now().toString(), sender: "user", text, timestamp: Date.now() };
+    setMessages((m) => [...m, userMsg]);
     setIsTyping(true);
-
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg.text, bot: activeBot }),
-      });
-
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, bot: activeBot }) });
       const data = await res.json() as { reply?: string; error?: string };
-      const botResponse = data.reply ?? data.error ?? "Keine Antwort erhalten.";
-
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        sender: "bot",
-        text: botResponse,
-        botId: activeBot
-      }]);
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: data.reply ?? data.error ?? "Keine Antwort erhalten.", botId: activeBot, timestamp: Date.now() }]);
     } catch {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        sender: "bot",
-        text: "Verbindungsfehler — bitte versuche es erneut.",
-        botId: activeBot
-      }]);
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: "Verbindungsfehler — bitte versuche es erneut.", botId: activeBot, timestamp: Date.now() }]);
     } finally {
       setIsTyping(false);
     }
+  }, [input, isTyping, activeBot]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
+    e.target.style.height = "auto";
+    e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
   };
 
   const generateImage = () => {
-    const prompt = window.prompt("Beschreibe das Bild, das du haben möchtest:");
+    const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
     if (!prompt) return;
-
-    const msgId = Date.now().toString();
-
-    setMessages(prev => [...prev, {
-      id: msgId,
-      sender: "user",
-      text: `Bild generieren: ${prompt}`
-    }]);
-
+    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎨 Bild generieren: ${prompt}`, timestamp: Date.now() }]);
     setIsTyping(true);
-
     const seed = Math.floor(Math.random() * 99999);
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=600&height=400&nologo=true&seed=${seed}`;
-
-    const img = new Image();
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=500&nologo=true&seed=${seed}`;
+    const img = new window.Image();
     img.onload = () => {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        sender: "bot",
-        text: `Hier ist dein Bild: "${prompt}"`,
-        botId: activeBot,
-        imageUrl
-      }]);
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Hier ist dein Bild! ✨`, botId: activeBot, imageUrl, timestamp: Date.now() }]);
       setIsTyping(false);
     };
     img.onerror = () => {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        sender: "bot",
-        text: "Bild konnte nicht erstellt werden. Bitte versuche es erneut.",
-        botId: activeBot
-      }]);
+      toast({ title: "Fehler", description: "Bild konnte nicht erstellt werden.", variant: "destructive" });
       setIsTyping(false);
     };
     img.src = imageUrl;
   };
 
   const generateVideo = () => {
-    const prompt = window.prompt("Beschreibe das Video, das du haben möchtest:");
+    const prompt = window.prompt("Beschreibe das Video das du möchtest:");
     if (!prompt) return;
-
-    setMessages(prev => [...prev, {
-      id: Date.now().toString(),
-      sender: "user",
-      text: `Video generieren: ${prompt}`
-    }]);
-
+    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎬 Video generieren: ${prompt}`, timestamp: Date.now() }]);
     setIsTyping(true);
-
-    const frameVariants = [
-      `${prompt}, cinematic opening shot, wide angle`,
-      `${prompt}, close up detail shot, dramatic lighting`,
-      `${prompt}, dynamic action moment, motion blur`,
-      `${prompt}, golden hour lighting, cinematic`,
-      `${prompt}, aerial perspective, epic scale`,
-      `${prompt}, dramatic finale shot, cinematic ending`,
+    toast({ title: "Video wird erstellt...", description: "Das dauert ein paar Sekunden ⏳" });
+    const scenes = [
+      `${prompt}, cinematic wide shot, establishing shot, ultra HD`,
+      `${prompt}, close-up detail, dramatic lighting, 4K`,
+      `${prompt}, dynamic action, motion blur, cinematic`,
+      `${prompt}, golden hour, warm tones, filmic`,
+      `${prompt}, aerial drone shot, epic scale, cinematic`,
+      `${prompt}, emotional finale, depth of field, cinematic ending`,
+      `${prompt}, slow motion, particle effects, stunning`,
+      `${prompt}, night scene, neon lights, cyberpunk`,
     ];
-
-    const frameUrls = frameVariants.map((variant, i) =>
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(variant)}?width=640&height=360&nologo=true&seed=${i * 1337 + Math.floor(Math.random() * 999)}`
+    const seed = Math.floor(Math.random() * 9999);
+    const frameUrls = scenes.map((s, i) =>
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(s)}?width=800&height=450&nologo=true&seed=${seed + i * 1337}`
     );
-
     let loaded = 0;
-    frameUrls.forEach(url => {
-      const img = new Image();
+    frameUrls.forEach((url) => {
+      const img = new window.Image();
       img.onload = img.onerror = () => {
         loaded++;
         if (loaded === frameUrls.length) {
-          setMessages(prev => [...prev, {
-            id: (Date.now() + 1).toString(),
-            sender: "bot",
-            text: `Hier ist dein Video: "${prompt}"`,
-            botId: activeBot,
-            videoFrames: frameUrls
-          }]);
+          setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Dein KI-Video ist fertig! 🎬`, botId: activeBot, videoFrames: frameUrls, timestamp: Date.now() }]);
           setIsTyping(false);
         }
       };
@@ -406,202 +382,336 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
     });
   };
 
-  return (
-    <div className="flex h-screen w-full overflow-hidden">
-      {/* Sidebar */}
-      <div className="w-80 border-r border-border bg-card/30 flex flex-col backdrop-blur-md z-10 hidden md:flex">
-        <div className="p-6 border-b border-border flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl overflow-hidden shadow-[0_0_10px_rgba(139,92,246,0.4)]">
-            <img src="/logo.png" alt="Luna.hack" className="w-full h-full object-cover" />
-          </div>
-          <div>
-            <h2 className="font-bold text-lg tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h2>
-            <p className="text-xs text-muted-foreground">Version 1.0.0</p>
-          </div>
+  const formatTime = (ts: number) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+  const sidebarContent = (
+    <>
+      {/* Logo */}
+      <div className="p-5 flex items-center gap-3 shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+        <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 lh-glow-pulse" style={{ border: "1px solid rgba(168,85,247,0.4)" }}>
+          <img src="/logo.png" alt="Luna.hack" className="w-full h-full object-cover" />
         </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider pl-2">KI Persönlichkeiten</h3>
-            
-            <button 
-              onClick={() => setActiveBot("luna")}
-              className={`w-full text-left p-3 rounded-xl transition-all duration-200 border ${
-                activeBot === "luna" 
-                  ? "bg-primary/10 border-primary/30 shadow-[0_0_10px_rgba(var(--primary),0.1)]" 
-                  : "bg-background border-transparent hover:border-border hover:bg-muted/50"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-full overflow-hidden border-2 ${activeBot === "luna" ? "border-primary/60" : "border-border"}`}>
-                  <img src={BOTS.luna.image} alt="Luna" className="w-full h-full object-cover" />
-                </div>
-                <div>
-                  <div className={`font-semibold ${activeBot === "luna" ? "text-primary" : ""}`}>Luna</div>
-                  <div className="text-xs text-muted-foreground">{BOTS.luna.description}</div>
-                </div>
-              </div>
-            </button>
-
-            <button 
-              onClick={() => setActiveBot("hacker")}
-              className={`w-full text-left p-3 rounded-xl transition-all duration-200 border ${
-                activeBot === "hacker" 
-                  ? "bg-accent/10 border-accent/30 shadow-[0_0_10px_rgba(var(--accent),0.1)]" 
-                  : "bg-background border-transparent hover:border-border hover:bg-muted/50"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-full overflow-hidden border-2 ${activeBot === "hacker" ? "border-accent/60" : "border-border"}`}>
-                  <img src={BOTS.hacker.image} alt="HackerAI" className="w-full h-full object-cover" />
-                </div>
-                <div>
-                  <div className={`font-semibold ${activeBot === "hacker" ? "text-accent" : ""}`}>HackerAI</div>
-                  <div className="text-xs text-muted-foreground">{BOTS.hacker.description}</div>
-                </div>
-              </div>
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider pl-2">KI Tools</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" className="w-full flex-col h-auto py-3 gap-2 bg-background/50 hover:bg-primary/5 hover:text-primary hover:border-primary/30" onClick={generateImage}>
-                <ImageIcon className="w-5 h-5" />
-                <span className="text-xs">Bild generieren</span>
-              </Button>
-              <Button variant="outline" className="w-full flex-col h-auto py-3 gap-2 bg-background/50 hover:bg-accent/5 hover:text-accent hover:border-accent/30" onClick={generateVideo}>
-                <Video className="w-5 h-5" />
-                <span className="text-xs">Video generieren</span>
-              </Button>
-            </div>
-          </div>
+        <div>
+          <div className="font-black text-base lh-shimmer-text">Luna.hack</div>
+          <div className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>v2.0 • Premium</div>
         </div>
-
-        <div className="p-4 border-t border-border space-y-2">
-          <Button variant="ghost" className="w-full justify-start gap-3" onClick={toggleTheme}>
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            {isDark ? "Heller Modus" : "Dunkler Modus"}
-          </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={handleLogout}>
-            <LogOut className="w-4 h-4" />
-            Abmelden
-          </Button>
-        </div>
+        <button onClick={() => setSidebarOpen(false)} className="ml-auto md:hidden w-7 h-7 flex items-center justify-center rounded-lg" style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)", border: "none", cursor: "pointer" }}>✕</button>
       </div>
 
-      {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col bg-background/50 relative">
-        {/* Background glow effects */}
-        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -translate-x-1/2 -translate-y-1/2" />
-        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[100px] pointer-events-none translate-x-1/2 translate-y-1/2" />
+      {/* Bots */}
+      <div className="flex-1 overflow-y-auto lh-scrollbar p-4 space-y-5">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-widest mb-3 px-1" style={{ color: "rgba(255,255,255,0.3)" }}>KI Assistenten</div>
+          <div className="space-y-2">
+            {Object.values(BOTS).map((b) => {
+              const active = activeBot === b.id;
+              return (
+                <button
+                  key={b.id}
+                  onClick={() => { setActiveBot(b.id); setSidebarOpen(false); }}
+                  className="w-full text-left rounded-2xl p-3.5 transition-all relative overflow-hidden"
+                  style={{
+                    background: active ? `${b.color}18` : "rgba(255,255,255,0.03)",
+                    border: `1px solid ${active ? `${b.color}55` : "rgba(255,255,255,0.07)"}`,
+                    boxShadow: active ? `0 0 24px ${b.glow}` : "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  {active && <div className="absolute inset-0 opacity-25" style={{ background: `radial-gradient(ellipse at 0% 50%, ${b.color}30, transparent 70%)` }} />}
+                  <div className="flex items-center gap-3 relative">
+                    <div className="relative shrink-0">
+                      <div className="w-11 h-11 rounded-xl overflow-hidden" style={{ border: `2px solid ${active ? b.color : "rgba(255,255,255,0.1)"}`, boxShadow: active ? `0 0 14px ${b.glow}` : "none" }}>
+                        <img src={b.image} alt={b.name} className="w-full h-full object-cover" />
+                      </div>
+                      <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2" style={{ background: "#22c55e", borderColor: "#080815" }} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-sm" style={{ color: active ? b.color : "rgba(255,255,255,0.85)" }}>{b.name}</div>
+                      <div className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>{b.desc}</div>
+                    </div>
+                    {active && <div className="w-1.5 h-7 rounded-full shrink-0" style={{ background: `linear-gradient(to bottom, ${b.color}, transparent)` }} />}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-        {/* Chat Header */}
-        <header className="h-16 border-b border-border bg-card/50 backdrop-blur-md flex items-center justify-between px-6 sticky top-0 z-20">
+        {/* Tools */}
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-widest mb-3 px-1" style={{ color: "rgba(255,255,255,0.3)" }}>KI Tools</div>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { icon: "🎨", label: "Bild KI", action: generateImage, color: "#a855f7" },
+              { icon: "🎬", label: "Video KI", action: generateVideo, color: "#06b6d4" },
+            ].map((tool) => (
+              <button
+                key={tool.label}
+                onClick={() => { tool.action(); setSidebarOpen(false); }}
+                className="rounded-xl p-3.5 text-left transition-all"
+                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}
+              >
+                <div className="text-2xl mb-1.5">{tool.icon}</div>
+                <div className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{tool.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* New Chat */}
+        <button
+          onClick={() => { setMessages([]); setSidebarOpen(false); }}
+          className="w-full py-2.5 rounded-xl text-sm font-semibold transition-all"
+          style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: "pointer" }}
+        >
+          + Neuer Chat
+        </button>
+      </div>
+
+      {/* Bottom */}
+      <div className="p-4 space-y-1 shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all"
+          style={{ color: "rgba(239,68,68,0.75)", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+        >
+          <span>↩</span> Abmelden
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="flex h-screen overflow-hidden" style={{ background: "#080815" }}>
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-30 md:hidden" style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }} onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* Sidebar */}
+      <div
+        className={`fixed md:static inset-y-0 left-0 z-40 md:z-auto w-72 flex flex-col shrink-0 transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
+        style={{ background: "rgba(10,8,22,0.97)", borderRight: "1px solid rgba(255,255,255,0.07)", backdropFilter: "blur(20px)" }}
+      >
+        {sidebarContent}
+      </div>
+
+      {/* Main */}
+      <div className="flex-1 flex flex-col relative overflow-hidden min-w-0">
+        {/* Background orbs */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute" style={{ top: "-20%", left: "20%", width: 400, height: 400, background: `radial-gradient(circle, ${bot.glow.replace("0.35", "0.06")} 0%, transparent 70%)`, filter: "blur(60px)", transition: "background 0.5s" }} />
+          <div className="absolute" style={{ bottom: "-20%", right: "20%", width: 350, height: 350, background: "radial-gradient(circle, rgba(6,182,212,0.04) 0%, transparent 70%)", filter: "blur(60px)" }} />
+        </div>
+
+        {/* Header */}
+        <div
+          className="flex items-center justify-between px-4 md:px-6 py-3.5 shrink-0 relative z-10"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.07)", background: "rgba(8,8,21,0.8)", backdropFilter: "blur(20px)" }}
+        >
           <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-background border border-border flex items-center justify-center text-sm">
-              {bot.avatar}
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="w-9 h-9 flex items-center justify-center rounded-xl md:hidden shrink-0"
+              style={{ background: "rgba(255,255,255,0.07)", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.7)", fontSize: 18 }}
+            >
+              ☰
+            </button>
+            <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0" style={{ border: `1.5px solid ${bot.color}60`, boxShadow: `0 0 14px ${bot.glow}` }}>
+              <img src={bot.image} alt={bot.name} className="w-full h-full object-cover" />
             </div>
             <div>
-              <h2 className="font-semibold text-sm">{bot.name}</h2>
-              <p className="text-xs text-muted-foreground">{bot.description}</p>
+              <div className="font-bold text-sm text-white flex items-center gap-2">
+                {bot.name}
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: `${bot.color}22`, color: bot.color }}>● Online</span>
+              </div>
+              <div className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>{bot.desc}</div>
             </div>
           </div>
-          
-          <Button variant="ghost" size="icon" onClick={() => setMessages([])} title="Chat leeren" className="text-muted-foreground hover:text-foreground">
-            <PlusCircle className="w-5 h-5 rotate-45" />
-          </Button>
-        </header>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={generateImage}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-lg transition-all hidden sm:flex"
+              style={{ background: "rgba(168,85,247,0.1)", border: "1px solid rgba(168,85,247,0.2)", cursor: "pointer" }}
+              title="Bild generieren"
+            >
+              🎨
+            </button>
+            <button
+              onClick={generateVideo}
+              className="w-9 h-9 rounded-xl items-center justify-center text-lg transition-all hidden sm:flex"
+              style={{ background: "rgba(6,182,212,0.1)", border: "1px solid rgba(6,182,212,0.2)", cursor: "pointer", display: "flex" }}
+              title="Video generieren"
+            >
+              🎬
+            </button>
+            <button
+              onClick={() => setMessages([])}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-sm transition-all"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", cursor: "pointer", color: "rgba(255,255,255,0.5)" }}
+              title="Chat leeren"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
 
         {/* Messages */}
-        <div 
-          ref={scrollRef}
-          className="flex-1 overflow-y-auto p-6 space-y-6 z-10"
-        >
+        <div ref={scrollRef} className="flex-1 overflow-y-auto lh-scrollbar px-4 md:px-6 py-5 space-y-5 relative z-10">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50">
-              <MessageSquare className="w-12 h-12 text-muted-foreground" />
+            <div className="h-full flex flex-col items-center justify-center text-center space-y-5 py-20">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden lh-glow-pulse mx-auto" style={{ border: `2px solid ${bot.color}50` }}>
+                <img src={bot.image} alt={bot.name} className="w-full h-full object-cover" />
+              </div>
               <div>
-                <p className="font-medium text-lg">Keine Nachrichten</p>
-                <p className="text-sm text-muted-foreground">Sende eine Nachricht an {bot.name}, um zu beginnen.</p>
+                <p className="font-bold text-xl text-white">{bot.emoji} Hey! Ich bin {bot.name}</p>
+                <p className="text-sm mt-1" style={{ color: "rgba(255,255,255,0.4)" }}>Schreib mir etwas — ich helfe dir bei allem!</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 w-full max-w-xs mt-2">
+                {["Was kannst du?", "Erkläre KI", "Schreib Code", "Erstell ein Bild"].map((hint) => (
+                  <button
+                    key={hint}
+                    onClick={() => setInput(hint)}
+                    className="text-xs px-3 py-2 rounded-xl transition-all text-left"
+                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: "pointer" }}
+                  >
+                    {hint}
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
-            messages.map(msg => (
-              <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`flex gap-3 max-w-[80%] ${msg.sender === "user" ? "flex-row-reverse" : "flex-row"}`}>
-                  
-                  {msg.sender === "bot" && (
-                    <div className="h-8 w-8 shrink-0 rounded-full overflow-hidden border border-border mt-1">
-                      <img src={BOTS[msg.botId || activeBot].image} alt={BOTS[msg.botId || activeBot].name} className="w-full h-full object-cover" />
+            messages.map((msg) => {
+              const isUser = msg.sender === "user";
+              const msgBot = msg.botId ? BOTS[msg.botId] : bot;
+              return (
+                <div key={msg.id} className={`flex items-end gap-2.5 lh-msg-in ${isUser ? "justify-end" : "justify-start"}`}>
+                  {!isUser && (
+                    <div className="w-8 h-8 rounded-full overflow-hidden shrink-0" style={{ border: `1.5px solid ${msgBot.color}50` }}>
+                      <img src={msgBot.image} alt={msgBot.name} className="w-full h-full object-cover" />
                     </div>
                   )}
-
-                  <div className={`rounded-2xl p-4 shadow-sm ${
-                    msg.sender === "user" 
-                      ? "bg-primary text-primary-foreground rounded-tr-sm" 
-                      : "bg-card border border-border rounded-tl-sm"
-                  }`}>
-                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-                    
-                    {msg.imageUrl && (
-                      <div className="mt-3 rounded-lg overflow-hidden border border-border bg-background">
-                        <img src={msg.imageUrl} alt="Generiertes Bild" className="w-full h-auto object-cover" />
-                      </div>
-                    )}
-
-                    {msg.videoFrames && msg.videoFrames.length > 0 && (
-                      <VideoSlideshow frames={msg.videoFrames} />
-                    )}
+                  <div className="max-w-[78%] min-w-0">
+                    {!isUser && <div className="text-[11px] mb-1 px-1 font-semibold" style={{ color: msgBot.color }}>{msgBot.name}</div>}
+                    <div
+                      className="rounded-2xl px-4 py-3 text-sm leading-relaxed break-words"
+                      style={isUser ? {
+                        background: `linear-gradient(135deg, ${bot.gradFrom}, ${bot.gradTo})`,
+                        color: "white",
+                        borderRadius: "18px 18px 4px 18px",
+                        boxShadow: `0 4px 20px ${bot.glow}`,
+                      } : {
+                        background: "rgba(255,255,255,0.06)",
+                        color: "rgba(255,255,255,0.9)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        borderRadius: "18px 18px 18px 4px",
+                      }}
+                    >
+                      <p className="whitespace-pre-wrap">{msg.text}</p>
+                      {msg.imageUrl && (
+                        <div className="mt-3 rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.15)" }}>
+                          <img src={msg.imageUrl} alt="Generiertes Bild" className="w-full h-auto" />
+                        </div>
+                      )}
+                      {msg.videoFrames && msg.videoFrames.length > 0 && (
+                        <VideoSlideshow frames={msg.videoFrames} prompt={msg.text.replace("Dein KI-Video ist fertig! 🎬", "").trim()} />
+                      )}
+                    </div>
+                    <div className="text-[10px] mt-1 px-1" style={{ color: "rgba(255,255,255,0.25)", textAlign: isUser ? "right" : "left" }}>
+                      {formatTime(msg.timestamp)}
+                    </div>
                   </div>
+                  {isUser && (
+                    <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: `linear-gradient(135deg, ${bot.gradFrom}, ${bot.gradTo})`, color: "white", boxShadow: `0 2px 10px ${bot.glow}` }}>
+                      H
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
-          
+
           {isTyping && (
-            <div className="flex justify-start">
-              <div className="flex gap-3 max-w-[80%]">
-                <div className="h-8 w-8 shrink-0 rounded-full bg-card border border-border flex items-center justify-center mt-1">
-                  {bot.avatar}
-                </div>
-                <div className="bg-card border border-border rounded-2xl rounded-tl-sm p-4 flex items-center gap-1 shadow-sm">
-                  <div className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                  <div className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                  <div className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" />
-                </div>
+            <div className="flex items-end gap-2.5">
+              <div className="w-8 h-8 rounded-full overflow-hidden shrink-0" style={{ border: `1.5px solid ${bot.color}50` }}>
+                <img src={bot.image} alt={bot.name} className="w-full h-full object-cover" />
+              </div>
+              <div className="px-4 py-3.5 rounded-2xl flex items-center gap-1.5" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "18px 18px 18px 4px" }}>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="w-2 h-2 rounded-full lh-typing-dot" style={{ background: bot.color, animationDelay: `${i * 0.15}s` }} />
+                ))}
               </div>
             </div>
           )}
         </div>
 
-        {/* Input Area */}
-        <div className="p-4 bg-background/80 backdrop-blur-xl border-t border-border z-20">
-          <div className="max-w-4xl mx-auto relative flex items-end gap-2">
-            <Textarea
+        {/* Input */}
+        <div
+          className="px-4 md:px-6 py-4 shrink-0 relative z-10"
+          style={{ borderTop: "1px solid rgba(255,255,255,0.07)", background: "rgba(8,8,21,0.88)", backdropFilter: "blur(20px)" }}
+        >
+          <div
+            className="flex items-end gap-2 rounded-2xl p-2 transition-all"
+            style={{
+              background: "rgba(255,255,255,0.05)",
+              border: `1px solid ${input.trim() ? `${bot.color}70` : "rgba(255,255,255,0.1)"}`,
+              boxShadow: input.trim() ? `0 0 24px ${bot.glow}` : "none",
+              transition: "all 0.2s",
+            }}
+          >
+            {/* Inline tool buttons */}
+            <div className="flex items-center gap-1 pb-0.5 shrink-0">
+              <button onClick={generateImage} className="w-8 h-8 rounded-xl flex items-center justify-center text-base transition-all" style={{ background: "rgba(168,85,247,0.12)", border: "none", cursor: "pointer" }} title="Bild KI">🎨</button>
+              <button onClick={generateVideo} className="w-8 h-8 rounded-xl flex items-center justify-center text-base transition-all" style={{ background: "rgba(6,182,212,0.12)", border: "none", cursor: "pointer" }} title="Video KI">🎬</button>
+            </div>
+            <textarea
+              ref={textareaRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={handleTextareaChange}
               onKeyDown={handleKeyDown}
-              placeholder={`Nachricht an ${bot.name} senden...`}
-              className="min-h-[56px] max-h-32 resize-none bg-card border-border pr-12 focus-visible:ring-1"
+              placeholder={`Frag ${bot.name} etwas...`}
               rows={1}
+              className="flex-1 bg-transparent outline-none text-sm resize-none py-1.5 lh-scrollbar"
+              style={{ color: "white", caretColor: bot.color, lineHeight: "1.6", fontFamily: "inherit", border: "none", maxHeight: 120 }}
             />
-            <Button 
-              size="icon" 
+            <button
               onClick={handleSend}
               disabled={!input.trim() || isTyping}
-              className={`absolute right-2 bottom-2 h-10 w-10 rounded-xl transition-colors ${
-                activeBot === "luna" ? "bg-primary hover:bg-primary/90 text-primary-foreground" : "bg-accent hover:bg-accent/90 text-accent-foreground"
-              }`}
+              className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base shrink-0 transition-all"
+              style={{
+                background: input.trim() && !isTyping ? `linear-gradient(135deg, ${bot.gradFrom}, ${bot.gradTo})` : "rgba(255,255,255,0.08)",
+                color: input.trim() && !isTyping ? "white" : "rgba(255,255,255,0.25)",
+                boxShadow: input.trim() && !isTyping ? `0 4px 14px ${bot.glow}` : "none",
+                border: "none",
+                cursor: input.trim() && !isTyping ? "pointer" : "default",
+                transition: "all 0.2s",
+              }}
             >
-              <Send className="w-4 h-4" />
-            </Button>
+              →
+            </button>
           </div>
-          <div className="text-center mt-2">
-            <p className="text-[10px] text-muted-foreground">KI kann Fehler machen. Überprüfen Sie wichtige Informationen.</p>
-          </div>
+          <p className="text-center text-[10px] mt-2" style={{ color: "rgba(255,255,255,0.2)" }}>
+            KI kann Fehler machen • Luna.hack v2.0 by Hamse
+          </p>
         </div>
       </div>
     </div>
+  );
+}
+
+/* ─── Root ─── */
+export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.add("dark");
+    if (localStorage.getItem("ki-auth")) setIsLoggedIn(true);
+  }, []);
+
+  return (
+    <>
+      {isLoggedIn ? <MainApp onLogout={() => setIsLoggedIn(false)} /> : <AuthScreen onLogin={() => setIsLoggedIn(true)} />}
+      <Toaster />
+    </>
   );
 }

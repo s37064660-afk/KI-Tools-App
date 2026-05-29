@@ -1,2 +1,3 @@
 - [Chat history persistence](chat-history-persistence.md) — server is source of truth; localStorage cache key MUST be user-scoped (from JWT) to avoid cross-user leakage; initial sync must deterministically upload local-only history.
+- [In-chat media detection](in-chat-media-detection.md) — route free text to image/video generation only on clear creation intent (noun+verb); never trigger on a bare media noun, or normal chat gets swallowed.
 - [External free APIs](external-free-apis.md) — TTS/image/chat free-API lessons (Pollinations, OpenRouter free tier, browser TTS).

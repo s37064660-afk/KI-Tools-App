@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -132,8 +132,8 @@ function extractImagePrompt(text: string): string {
   p = p.replace(/^(bitte\s+)?(kannst du\s+)?(mir\s+)?(bitte\s+)?(kannst du\s+)?/i, "");
   p = p.replace(/^(erstelle|erstell|generiere|generier|mache|mach|zeichne|zeichen|male|mal|gib mir|gibmir|zeige mir|zeig mir|create|draw|generate|paint|design|entwirf|entwerfe|show me|give me)\s+/i, "");
   p = p.replace(/^(mir\s+)?(ein|eine|einen|me|a|an|the|das|der|die)\s+/i, "");
-  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\s+(von|vom|of|from|mit|with|über|ueber)\s+/i, "");
-  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\s*[:,]?\s*/i, "");
+  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper|video|videos|clip|clips|film|filme|animation|animationen)\s+(von|vom|of|from|mit|with|über|ueber)\s+/i, "");
+  p = p.replace(/^(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper|video|videos|clip|clips|film|filme|animation|animationen)\s*[:,]?\s*/i, "");
   return p.trim();
 }
 
@@ -142,6 +142,18 @@ function detectImageRequest(text: string): string | null {
   const hasNoun = /\b(bild|bilder|foto|fotos|image|picture|zeichnung|grafik|logo|selfie|wallpaper)\b/.test(lower);
   const hasVerb = /\b(erstelle|erstell|generiere|generier|mache|mach|zeichne|zeichnen|create|draw|generate|paint|design|entwirf|entwerfe)\b/.test(lower);
   const directPhrase = /(bild von|bild mit|foto von|foto mit|mal mir|male mir|zeichne mir|picture of|image of|draw me|create an image|generate an image|make an image)/.test(lower);
+  if (directPhrase || (hasNoun && hasVerb)) {
+    const p = extractImagePrompt(text);
+    return p.length > 1 ? p : text;
+  }
+  return null;
+}
+
+function detectVideoRequest(text: string): string | null {
+  const lower = text.toLowerCase();
+  const hasNoun = /\b(video|videos|clip|clips|film|filme|animation|animationen)\b/.test(lower);
+  const hasVerb = /\b(erstelle|erstell|generiere|generier|mache|mach|create|generate|make|animiere|animier|dreh|drehe)\b/.test(lower);
+  const directPhrase = /(video generieren|videos generieren|erstell\w*\s+(mir\s+)?(ein|einen|nen)?\s*video|mach\w*\s+(mir\s+)?(ein|einen|nen)?\s*video|generier\w*\s+(mir\s+)?(ein|einen|nen)?\s*video|dreh\w*\s+(mir\s+)?(ein|einen|nen)?\s*video|make a video|create a video|generate a video|make me a video)/.test(lower);
   if (directPhrase || (hasNoun && hasVerb)) {
     const p = extractImagePrompt(text);
     return p.length > 1 ? p : text;
@@ -172,6 +184,23 @@ const BOTS = {
     gradTo: "#06b6d4",
     emoji: "💻",
   },
+};
+
+const GREETINGS: Record<BotId, string[]> = {
+  luna: [
+    "Hey, schön dass du da bist! 🌙 Ich bin Luna. Worauf hast du heute Lust — quatschen, was erstellen oder einfach loslegen?",
+    "Naa, wieder da? 💜 Ich hab schon auf dich gewartet. Erzähl, was geht bei dir?",
+    "Hi! 🌙 Ich bin Luna und ehrlich richtig gut drauf heute. Was kann ich für dich tun?",
+    "Hey du! ✨ Egal ob Idee, Frage, Bild oder Video — ich bin dabei. Schieß einfach los!",
+    "Schön dich zu sehen! 🌙 Sag mir, was dir auf dem Herzen liegt — ich hör dir zu.",
+  ],
+  hacker: [
+    "Yo. 💻 HackerAI am Start. Code, Technik, Bug oder ein 3D-Video — leg los, ich krieg das hin.",
+    "Hey! 💻 Schön dass du da bist. Woran arbeiten wir heute?",
+    "System hochgefahren. ⚡ Erzähl, was brauchst du — Code, Erklärung, Bild oder Video?",
+    "Na, bereit was zu bauen? 💻 Sag mir einfach, was du im Kopf hast.",
+    "Online und einsatzbereit. ⚡ Was steht an?",
+  ],
 };
 
 /* ─── Particle background ─── */
@@ -459,6 +488,11 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
   const bot = BOTS[activeBot];
   const { speaking, speak } = useSpeech();
   const isOwner = userRole === "owner";
+  const isEmpty = messages.length === 0;
+  const greeting = useMemo(() => {
+    const arr = GREETINGS[activeBot];
+    return arr[Math.floor(Math.random() * arr.length)];
+  }, [activeBot, isEmpty]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -535,62 +569,7 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     img.src = imageUrl;
   }, [activeBot, toast]);
 
-  const handleSend = useCallback(async () => {
-    if (!input.trim() || isTyping) return;
-    const text = input.trim();
-    setInput("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
-    const userMsg: Message = { id: Date.now().toString(), sender: "user", text, timestamp: Date.now() };
-    setMessages((m) => [...m, userMsg]);
-
-    const imagePrompt = detectImageRequest(text);
-    if (imagePrompt) {
-      runImageGeneration(imagePrompt);
-      return;
-    }
-
-    setIsTyping(true);
-    try {
-      const history = messages
-        .filter((m) => m.sender === "user" || (m.sender === "bot" && !m.imageUrl && !m.videoFrames))
-        .slice(-10)
-        .map((m) => ({ role: m.sender === "user" ? "user" : "assistant" as const, content: m.text }));
-
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, bot: activeBot, history }),
-      });
-      const data = await res.json() as { reply?: string; error?: string };
-      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: data.reply ?? data.error ?? "Keine Antwort erhalten.", botId: activeBot, timestamp: Date.now() }]);
-    } catch {
-      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: "Verbindungsfehler — bitte versuche es erneut.", botId: activeBot, timestamp: Date.now() }]);
-    } finally {
-      setIsTyping(false);
-    }
-  }, [input, isTyping, activeBot, messages, runImageGeneration]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
-  };
-
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
-    e.target.style.height = "auto";
-    e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
-  };
-
-  const generateImage = () => {
-    const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
-    if (!prompt) return;
-    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎨 Bild generieren: ${prompt}`, timestamp: Date.now() }]);
-    runImageGeneration(prompt);
-  };
-
-  const generateVideo = () => {
-    const prompt = window.prompt("Beschreibe das Video das du möchtest:");
-    if (!prompt) return;
-    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎬 Video generieren: ${prompt}`, timestamp: Date.now() }]);
+  const runVideoGeneration = useCallback((prompt: string) => {
     setIsTyping(true);
     toast({ title: "Video wird erstellt...", description: "Das dauert ein paar Sekunden ⏳" });
     const scenes = [
@@ -623,6 +602,71 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
       setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Dein KI-Video ist fertig! 🎬`, botId: activeBot, videoFrames: ok, timestamp: Date.now() }]);
       setIsTyping(false);
     });
+  }, [activeBot, toast]);
+
+  const handleSend = useCallback(async () => {
+    if (!input.trim() || isTyping) return;
+    const text = input.trim();
+    setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    const userMsg: Message = { id: Date.now().toString(), sender: "user", text, timestamp: Date.now() };
+    setMessages((m) => [...m, userMsg]);
+
+    const videoPrompt = detectVideoRequest(text);
+    if (videoPrompt) {
+      runVideoGeneration(videoPrompt);
+      return;
+    }
+
+    const imagePrompt = detectImageRequest(text);
+    if (imagePrompt) {
+      runImageGeneration(imagePrompt);
+      return;
+    }
+
+    setIsTyping(true);
+    try {
+      const history = messages
+        .filter((m) => m.sender === "user" || (m.sender === "bot" && !m.imageUrl && !m.videoFrames))
+        .slice(-10)
+        .map((m) => ({ role: m.sender === "user" ? "user" : "assistant" as const, content: m.text }));
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, bot: activeBot, history }),
+      });
+      const data = await res.json() as { reply?: string; error?: string };
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: data.reply ?? data.error ?? "Keine Antwort erhalten.", botId: activeBot, timestamp: Date.now() }]);
+    } catch {
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: "Verbindungsfehler — bitte versuche es erneut.", botId: activeBot, timestamp: Date.now() }]);
+    } finally {
+      setIsTyping(false);
+    }
+  }, [input, isTyping, activeBot, messages, runImageGeneration, runVideoGeneration]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  };
+
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
+    e.target.style.height = "auto";
+    e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+  };
+
+  const generateImage = () => {
+    const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
+    if (!prompt) return;
+    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎨 Bild generieren: ${prompt}`, timestamp: Date.now() }]);
+    runImageGeneration(prompt);
+  };
+
+  const generateVideo = () => {
+    const prompt = window.prompt("Beschreibe das Video das du möchtest:");
+    if (!prompt) return;
+    setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎬 Video generieren: ${prompt}`, timestamp: Date.now() }]);
+    runVideoGeneration(prompt);
   };
 
   const formatTime = (ts: number) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -814,16 +858,31 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto lh-scrollbar px-4 md:px-6 py-5 space-y-5 relative z-10">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center space-y-5 py-20">
+            <div className="h-full flex flex-col items-center justify-center space-y-6 py-16 px-2">
               <div className="w-20 h-20 rounded-2xl overflow-hidden lh-glow-pulse mx-auto" style={{ border: `2px solid ${bot.color}50` }}>
                 <img src={bot.image} alt={bot.name} className="w-full h-full object-cover" />
               </div>
-              <div>
-                <p className="font-bold text-xl text-white">{bot.emoji} Hey! Ich bin {bot.name}</p>
-                <p className="text-sm mt-1" style={{ color: "rgba(255,255,255,0.4)" }}>Schreib mir etwas — ich helfe dir bei allem!</p>
+              <div className="flex items-end gap-2.5 lh-msg-in w-full max-w-md">
+                <div className="w-8 h-8 rounded-full overflow-hidden shrink-0" style={{ border: `1.5px solid ${bot.color}50` }}>
+                  <img src={bot.image} alt={bot.name} className="w-full h-full object-cover" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] mb-1 px-1 font-semibold" style={{ color: bot.color }}>{bot.name}</div>
+                  <div
+                    className="rounded-2xl px-4 py-3 text-sm leading-relaxed break-words"
+                    style={{
+                      background: "rgba(255,255,255,0.06)",
+                      color: "rgba(255,255,255,0.9)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "18px 18px 18px 4px",
+                    }}
+                  >
+                    <p className="whitespace-pre-wrap">{greeting}</p>
+                  </div>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 w-full max-w-xs mt-2">
-                {["Was kannst du?", "Erkläre KI", "Schreib Code", "Erstell ein Bild"].map((hint) => (
+              <div className="grid grid-cols-2 gap-2 w-full max-w-xs">
+                {["Was kannst du?", "Erkläre KI", "Erstell ein Bild", "Mach ein Video"].map((hint) => (
                   <button
                     key={hint}
                     onClick={() => setInput(hint)}

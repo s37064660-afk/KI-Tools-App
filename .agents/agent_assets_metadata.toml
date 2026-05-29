@@ -6,3 +6,15 @@ id = "5MF7V2Bhc6GVZZRcxSqIk"
 uri = "file://artifacts/ki-chat/public/logo.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "pmALqhbnJyGMUitG8u37Q"
+uri = "file://artifacts/ki-chat/public/luna-avatar.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "w_dlewtnMNfkMXVqdoQiK"
+uri = "file://artifacts/ki-chat/public/hacker-avatar.png"
+type = "image"
+title = "generated_image"

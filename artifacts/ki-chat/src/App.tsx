@@ -74,6 +74,7 @@ const BOTS = {
     name: "Luna",
     description: "Kreative KI-Assistentin",
     avatar: "✨",
+    image: "/luna-avatar.png",
     color: "text-primary"
   },
   hacker: {
@@ -81,6 +82,7 @@ const BOTS = {
     name: "HackerAI",
     description: "Code & Technik Spezialist",
     avatar: "💻",
+    image: "/hacker-avatar.png",
     color: "text-accent"
   }
 };
@@ -431,8 +433,8 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-full flex items-center justify-center text-xl bg-background border ${activeBot === "luna" ? "border-primary/50" : "border-border"}`}>
-                  {BOTS.luna.avatar}
+                <div className={`h-10 w-10 rounded-full overflow-hidden border-2 ${activeBot === "luna" ? "border-primary/60" : "border-border"}`}>
+                  <img src={BOTS.luna.image} alt="Luna" className="w-full h-full object-cover" />
                 </div>
                 <div>
                   <div className={`font-semibold ${activeBot === "luna" ? "text-primary" : ""}`}>Luna</div>
@@ -450,8 +452,8 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-full flex items-center justify-center text-xl bg-background border ${activeBot === "hacker" ? "border-accent/50" : "border-border"}`}>
-                  {BOTS.hacker.avatar}
+                <div className={`h-10 w-10 rounded-full overflow-hidden border-2 ${activeBot === "hacker" ? "border-accent/60" : "border-border"}`}>
+                  <img src={BOTS.hacker.image} alt="HackerAI" className="w-full h-full object-cover" />
                 </div>
                 <div>
                   <div className={`font-semibold ${activeBot === "hacker" ? "text-accent" : ""}`}>HackerAI</div>
@@ -530,8 +532,8 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
                 <div className={`flex gap-3 max-w-[80%] ${msg.sender === "user" ? "flex-row-reverse" : "flex-row"}`}>
                   
                   {msg.sender === "bot" && (
-                    <div className="h-8 w-8 shrink-0 rounded-full bg-card border border-border flex items-center justify-center mt-1">
-                      {BOTS[msg.botId || activeBot].avatar}
+                    <div className="h-8 w-8 shrink-0 rounded-full overflow-hidden border border-border mt-1">
+                      <img src={BOTS[msg.botId || activeBot].image} alt={BOTS[msg.botId || activeBot].name} className="w-full h-full object-cover" />
                     </div>
                   )}
 

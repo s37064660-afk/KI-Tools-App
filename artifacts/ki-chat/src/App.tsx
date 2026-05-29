@@ -309,7 +309,16 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
     setMessages((m) => [...m, userMsg]);
     setIsTyping(true);
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, bot: activeBot }) });
+      const history = messages
+        .filter((m) => m.sender === "user" || (m.sender === "bot" && !m.imageUrl && !m.videoFrames))
+        .slice(-10)
+        .map((m) => ({ role: m.sender === "user" ? "user" : "assistant" as const, content: m.text }));
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, bot: activeBot, history }),
+      });
       const data = await res.json() as { reply?: string; error?: string };
       setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: data.reply ?? data.error ?? "Keine Antwort erhalten.", botId: activeBot, timestamp: Date.now() }]);
     } catch {
@@ -317,7 +326,7 @@ function MainApp({ onLogout }: { onLogout: () => void }) {
     } finally {
       setIsTyping(false);
     }
-  }, [input, isTyping, activeBot]);
+  }, [input, isTyping, activeBot, messages]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }

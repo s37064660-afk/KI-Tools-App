@@ -443,13 +443,16 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
   };
 
+  const QUALITY = "ultra detailed, photorealistic, 8k, sharp focus, professional photography, high quality, modern, cinematic lighting, masterpiece";
+
   const generateImage = () => {
     const prompt = window.prompt("Beschreibe das Bild das du möchtest:");
     if (!prompt) return;
     setMessages((m) => [...m, { id: Date.now().toString(), sender: "user", text: `🎨 Bild generieren: ${prompt}`, timestamp: Date.now() }]);
     setIsTyping(true);
     const seed = Math.floor(Math.random() * 99999);
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=500&nologo=true&seed=${seed}`;
+    const fullPrompt = `${prompt}, ${QUALITY}`;
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&nologo=true&model=flux&enhance=true&seed=${seed}`;
     const img = new window.Image();
     img.onload = () => {
       setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Hier ist dein Bild! ✨`, botId: activeBot, imageUrl, timestamp: Date.now() }]);
@@ -469,30 +472,33 @@ function MainApp({ onLogout, userRole }: { onLogout: () => void; userRole: strin
     setIsTyping(true);
     toast({ title: "Video wird erstellt...", description: "Das dauert ein paar Sekunden ⏳" });
     const scenes = [
-      `${prompt}, cinematic wide shot, establishing shot, ultra HD`,
-      `${prompt}, close-up detail, dramatic lighting, 4K`,
-      `${prompt}, dynamic action, motion blur, cinematic`,
-      `${prompt}, golden hour, warm tones, filmic`,
-      `${prompt}, aerial drone shot, epic scale, cinematic`,
-      `${prompt}, emotional finale, depth of field, cinematic ending`,
-      `${prompt}, slow motion, particle effects, stunning`,
-      `${prompt}, night scene, neon lights, cyberpunk`,
+      `${prompt}, cinematic wide establishing shot, ${QUALITY}`,
+      `${prompt}, close-up detail, dramatic lighting, ${QUALITY}`,
+      `${prompt}, dynamic action, motion, ${QUALITY}`,
+      `${prompt}, golden hour, warm tones, ${QUALITY}`,
+      `${prompt}, aerial drone shot, epic scale, ${QUALITY}`,
+      `${prompt}, emotional finale, depth of field, ${QUALITY}`,
     ];
     const seed = Math.floor(Math.random() * 9999);
     const frameUrls = scenes.map((s, i) =>
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(s)}?width=800&height=450&nologo=true&seed=${seed + i * 1337}`
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(s)}?width=1024&height=576&nologo=true&model=flux&enhance=true&seed=${seed + i * 1337}`
     );
-    let loaded = 0;
-    frameUrls.forEach((url) => {
-      const img = new window.Image();
-      img.onload = img.onerror = () => {
-        loaded++;
-        if (loaded === frameUrls.length) {
-          setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Dein KI-Video ist fertig! 🎬`, botId: activeBot, videoFrames: frameUrls, timestamp: Date.now() }]);
-          setIsTyping(false);
-        }
-      };
-      img.src = url;
+    const loadFrame = (url: string) =>
+      new Promise<string | null>((resolve) => {
+        const img = new window.Image();
+        img.onload = () => resolve(url);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    void Promise.all(frameUrls.map(loadFrame)).then((results) => {
+      const ok = results.filter((u): u is string => u !== null);
+      if (ok.length === 0) {
+        toast({ title: "Fehler", description: "Video konnte nicht erstellt werden.", variant: "destructive" });
+        setIsTyping(false);
+        return;
+      }
+      setMessages((m) => [...m, { id: (Date.now() + 1).toString(), sender: "bot", text: `Dein KI-Video ist fertig! 🎬`, botId: activeBot, videoFrames: ok, timestamp: Date.now() }]);
+      setIsTyping(false);
     });
   };
 

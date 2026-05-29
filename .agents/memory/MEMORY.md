@@ -1,0 +1,1 @@
+- [External free AI/media APIs](external-free-apis.md) — StreamElements TTS is dead (401); use browser speechSynthesis; Pollinations image needs model=flux; chat races OpenRouter+Pollinations.

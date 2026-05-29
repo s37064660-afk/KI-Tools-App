@@ -14,13 +14,58 @@ import { Send, Moon, Sun, TerminalSquare, Sparkles, MessageSquare, PlusCircle, L
 
 type BotId = "luna" | "hacker";
 
+function VideoSlideshow({ frames }: { frames: string[] }) {
+  const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (playing) {
+      intervalRef.current = setInterval(() => {
+        setCurrent(prev => (prev + 1) % frames.length);
+      }, 800);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [playing, frames.length]);
+
+  return (
+    <div className="mt-3 rounded-lg overflow-hidden border border-border bg-black">
+      <div className="relative aspect-video">
+        {frames.map((url, i) => (
+          <img
+            key={i}
+            src={url}
+            alt={`Frame ${i + 1}`}
+            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
+            style={{ opacity: i === current ? 1 : 0 }}
+          />
+        ))}
+        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
+          {frames.map((_, i) => (
+            <div key={i} className={`h-1 w-5 rounded-full transition-all ${i === current ? "bg-white" : "bg-white/30"}`} />
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 px-3 py-2 bg-black/80">
+        <button
+          onClick={() => setPlaying(p => !p)}
+          className="text-white text-xs px-2 py-1 rounded bg-white/10 hover:bg-white/20"
+        >
+          {playing ? "⏸ Pause" : "▶ Play"}
+        </button>
+        <span className="text-white/50 text-xs">{current + 1} / {frames.length} Frames</span>
+      </div>
+    </div>
+  );
+}
+
 interface Message {
   id: string;
   sender: "user" | "bot";
   text: string;
   botId?: BotId;
   imageUrl?: string;
-  videoUrl?: string;
+  videoFrames?: string[];
 }
 
 const BOTS = {
@@ -315,26 +360,48 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
   };
 
   const generateVideo = () => {
-    const prompt = window.prompt("Was soll generiert werden? (Video)");
+    const prompt = window.prompt("Beschreibe das Video, das du haben möchtest:");
     if (!prompt) return;
 
     setMessages(prev => [...prev, {
       id: Date.now().toString(),
       sender: "user",
-      text: `Generiere Video: ${prompt}`
+      text: `Video generieren: ${prompt}`
     }]);
 
     setIsTyping(true);
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        sender: "bot",
-        text: `Hier ist dein Video für: "${prompt}"`,
-        botId: activeBot,
-        videoUrl: "placeholder"
-      }]);
-      setIsTyping(false);
-    }, 1200);
+
+    const frameVariants = [
+      `${prompt}, cinematic opening shot, wide angle`,
+      `${prompt}, close up detail shot, dramatic lighting`,
+      `${prompt}, dynamic action moment, motion blur`,
+      `${prompt}, golden hour lighting, cinematic`,
+      `${prompt}, aerial perspective, epic scale`,
+      `${prompt}, dramatic finale shot, cinematic ending`,
+    ];
+
+    const frameUrls = frameVariants.map((variant, i) =>
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(variant)}?width=640&height=360&nologo=true&seed=${i * 1337 + Math.floor(Math.random() * 999)}`
+    );
+
+    let loaded = 0;
+    frameUrls.forEach(url => {
+      const img = new Image();
+      img.onload = img.onerror = () => {
+        loaded++;
+        if (loaded === frameUrls.length) {
+          setMessages(prev => [...prev, {
+            id: (Date.now() + 1).toString(),
+            sender: "bot",
+            text: `Hier ist dein Video: "${prompt}"`,
+            botId: activeBot,
+            videoFrames: frameUrls
+          }]);
+          setIsTyping(false);
+        }
+      };
+      img.src = url;
+    });
   };
 
   return (
@@ -481,12 +548,8 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
                       </div>
                     )}
 
-                    {msg.videoUrl && (
-                      <div className="mt-3 aspect-video rounded-lg border border-border bg-black flex flex-col items-center justify-center text-muted-foreground p-4">
-                        <Video className="w-8 h-8 mb-2 opacity-50" />
-                        <p className="text-xs text-center">Video-Platzhalter</p>
-                        <p className="text-[10px] opacity-50 mt-1">Video wird generiert...</p>
-                      </div>
+                    {msg.videoFrames && msg.videoFrames.length > 0 && (
+                      <VideoSlideshow frames={msg.videoFrames} />
                     )}
                   </div>
                 </div>

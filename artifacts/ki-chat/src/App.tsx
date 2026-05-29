@@ -3,80 +3,78 @@ import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 
 /* ─── Text-to-Speech ─── */
+function cleanForSpeech(text: string): string {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/#{1,6}\s/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/`{1,3}[^`]*`{1,3}/g, "")
+    .replace(/[-–—]{2,}/g, ", ")
+    .replace(/\n{2,}/g, ". ")
+    .replace(/\n/g, " ")
+    .trim()
+    .slice(0, 500);
+}
+
 function useSpeech() {
   const [speaking, setSpeaking] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const getVoice = (botId: string): SpeechSynthesisVoice | null => {
-    const voices = window.speechSynthesis.getVoices();
-    if (botId === "luna") {
-      return (
-        voices.find((v) => v.lang.startsWith("de") && v.name.toLowerCase().includes("female")) ||
-        voices.find((v) => v.lang.startsWith("de") && /anna|lisa|petra|klara|sarah|julia|maria|female|woman|girl/i.test(v.name)) ||
-        voices.find((v) => v.lang.startsWith("de")) ||
-        voices.find((v) => /anna|lisa|sarah|julia|maria|female|woman|girl/i.test(v.name)) ||
-        null
-      );
-    } else {
-      return (
-        voices.find((v) => v.lang.startsWith("de") && /male|man|hans|markus|max|thomas|daniel/i.test(v.name)) ||
-        voices.find((v) => v.lang.startsWith("de") && !v.name.toLowerCase().includes("female")) ||
-        voices.find((v) => v.lang.startsWith("de")) ||
-        null
-      );
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
     }
-  };
-
-  const speak = useCallback((text: string, msgId: string, botId: string) => {
-    window.speechSynthesis.cancel();
-    if (speaking === msgId) { setSpeaking(null); return; }
-
-    const clean = text
-      .replace(/\*\*(.*?)\*\*/g, "$1")
-      .replace(/\*(.*?)\*/g, "$1")
-      .replace(/#{1,6}\s/g, "")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/`{1,3}[^`]*`{1,3}/g, "")
-      .replace(/[-–—]{2,}/g, ", ")
-      .trim();
-
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "de-DE";
-
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length > 0) {
-      const voice = getVoice(botId);
-      if (voice) utterance.voice = voice;
-    }
-
-    if (botId === "luna") {
-      utterance.pitch = 1.25;
-      utterance.rate = 1.05;
-    } else {
-      utterance.pitch = 0.8;
-      utterance.rate = 1.1;
-    }
-
-    utterance.onstart = () => setSpeaking(msgId);
-    utterance.onend = () => setSpeaking(null);
-    utterance.onerror = () => setSpeaking(null);
-
-    if (window.speechSynthesis.getVoices().length === 0) {
-      window.speechSynthesis.onvoiceschanged = () => {
-        const voice = getVoice(botId);
-        if (voice) utterance.voice = voice;
-        window.speechSynthesis.speak(utterance);
-      };
-    } else {
-      window.speechSynthesis.speak(utterance);
-    }
-  }, [speaking]);
-
-  const stop = useCallback(() => {
     window.speechSynthesis.cancel();
     setSpeaking(null);
   }, []);
 
-  return { speaking, speak, stop };
+  const speakFallback = useCallback((clean: string, msgId: string, botId: string) => {
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = "de-DE";
+    utterance.pitch = botId === "luna" ? 1.2 : 0.8;
+    utterance.rate = 1.05;
+    const voices = window.speechSynthesis.getVoices();
+    const voice = botId === "luna"
+      ? voices.find((v) => v.lang.startsWith("de") && /anna|lisa|klara|sarah|julia|maria|female/i.test(v.name)) || voices.find((v) => v.lang.startsWith("de"))
+      : voices.find((v) => v.lang.startsWith("de") && /hans|markus|max|thomas|daniel/i.test(v.name)) || voices.find((v) => v.lang.startsWith("de"));
+    if (voice) utterance.voice = voice;
+    utterance.onstart = () => setSpeaking(msgId);
+    utterance.onend = () => setSpeaking(null);
+    utterance.onerror = () => setSpeaking(null);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const speak = useCallback((text: string, msgId: string, botId: string) => {
+    if (speaking === msgId) { stopAudio(); return; }
+    stopAudio();
+
+    const clean = cleanForSpeech(text);
+    if (!clean) return;
+
+    setSpeaking(msgId);
+
+    const voice = botId === "luna" ? "Marlene" : "Hans";
+    const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(clean)}`;
+
+    const audio = new Audio(url);
+    audioRef.current = audio;
+
+    audio.onended = () => { audioRef.current = null; setSpeaking(null); };
+    audio.onerror = () => {
+      audioRef.current = null;
+      speakFallback(clean, msgId, botId);
+    };
+
+    audio.play().catch(() => {
+      audioRef.current = null;
+      speakFallback(clean, msgId, botId);
+    });
+  }, [speaking, stopAudio, speakFallback]);
+
+  return { speaking, speak, stop: stopAudio };
 }
 
 type BotId = "luna" | "hacker";

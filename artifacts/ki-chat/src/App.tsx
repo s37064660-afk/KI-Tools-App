@@ -135,8 +135,8 @@ function AuthScreen({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-4">
       <div className="mb-8 flex flex-col items-center">
-        <div className="h-16 w-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 border border-primary/20 shadow-[0_0_15px_rgba(var(--primary),0.2)]">
-          <TerminalSquare className="w-8 h-8 text-primary" />
+        <div className="h-16 w-16 rounded-2xl overflow-hidden mb-4 shadow-[0_0_15px_rgba(139,92,246,0.4)]">
+          <img src="/logo.png" alt="Luna.hack Logo" className="w-full h-full object-cover" />
         </div>
         <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h1>
         <p className="text-muted-foreground mt-2">Das Premium-KI-Erlebnis</p>
@@ -326,8 +326,8 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
       {/* Sidebar */}
       <div className="w-80 border-r border-border bg-card/30 flex flex-col backdrop-blur-md z-10 hidden md:flex">
         <div className="p-6 border-b border-border flex items-center gap-3">
-          <div className="h-10 w-10 bg-primary/20 rounded-xl flex items-center justify-center border border-primary/30">
-            <TerminalSquare className="w-5 h-5 text-primary" />
+          <div className="h-10 w-10 rounded-xl overflow-hidden shadow-[0_0_10px_rgba(139,92,246,0.4)]">
+            <img src="/logo.png" alt="Luna.hack" className="w-full h-full object-cover" />
           </div>
           <div>
             <h2 className="font-bold text-lg tracking-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Luna.hack</h2>

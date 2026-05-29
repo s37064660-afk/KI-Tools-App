@@ -17,24 +17,6 @@ function cleanForSpeech(text: string): string {
     .slice(0, 500);
 }
 
-function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  return new Promise((resolve) => {
-    const existing = window.speechSynthesis.getVoices();
-    if (existing.length > 0) {
-      resolve(existing);
-      return;
-    }
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve(window.speechSynthesis.getVoices());
-    };
-    window.speechSynthesis.onvoiceschanged = finish;
-    setTimeout(finish, 1000);
-  });
-}
-
 function pickVoice(voices: SpeechSynthesisVoice[], botId: string): SpeechSynthesisVoice | undefined {
   const german = voices.filter((v) => v.lang.toLowerCase().startsWith("de"));
   const pool = german.length > 0 ? german : voices;
@@ -52,14 +34,35 @@ function pickVoice(voices: SpeechSynthesisVoice[], botId: string): SpeechSynthes
 
 function useSpeech() {
   const [speaking, setSpeaking] = useState<string | null>(null);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const keepAliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const refresh = () => {
+      const v = window.speechSynthesis.getVoices();
+      if (v.length > 0) voicesRef.current = v;
+    };
+    refresh();
+    window.speechSynthesis.addEventListener("voiceschanged", refresh);
+    const retry = setTimeout(refresh, 500);
+    return () => {
+      clearTimeout(retry);
+      window.speechSynthesis.removeEventListener("voiceschanged", refresh);
+      if (keepAliveRef.current) { clearInterval(keepAliveRef.current); keepAliveRef.current = null; }
+      window.speechSynthesis.cancel();
+    };
+  }, []);
 
   const stopAudio = useCallback(() => {
-    window.speechSynthesis.cancel();
+    if (keepAliveRef.current) { clearInterval(keepAliveRef.current); keepAliveRef.current = null; }
+    if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
     setSpeaking(null);
   }, []);
 
   const speak = useCallback(
     (text: string, msgId: string, botId: string) => {
+      if (!window.speechSynthesis) return;
       if (speaking === msgId) {
         stopAudio();
         return;
@@ -69,20 +72,27 @@ function useSpeech() {
       const clean = cleanForSpeech(text);
       if (!clean) return;
 
-      setSpeaking(msgId);
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = "de-DE";
+      utterance.pitch = botId === "luna" ? 1.25 : 0.75;
+      utterance.rate = 1.0;
+      const voice = pickVoice(voicesRef.current, botId);
+      if (voice) utterance.voice = voice;
+      utterance.onend = () => stopAudio();
+      utterance.onerror = () => stopAudio();
 
-      void loadVoices().then((voices) => {
-        const utterance = new SpeechSynthesisUtterance(clean);
-        utterance.lang = "de-DE";
-        utterance.pitch = botId === "luna" ? 1.25 : 0.75;
-        utterance.rate = 1.0;
-        const voice = pickVoice(voices, botId);
-        if (voice) utterance.voice = voice;
-        utterance.onend = () => setSpeaking(null);
-        utterance.onerror = () => setSpeaking(null);
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utterance);
-      });
+      setSpeaking(msgId);
+      window.speechSynthesis.speak(utterance);
+      window.speechSynthesis.resume();
+      if (keepAliveRef.current) clearInterval(keepAliveRef.current);
+      keepAliveRef.current = setInterval(() => {
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.pause();
+          window.speechSynthesis.resume();
+        } else {
+          if (keepAliveRef.current) { clearInterval(keepAliveRef.current); keepAliveRef.current = null; }
+        }
+      }, 10000);
     },
     [speaking, stopAudio]
   );

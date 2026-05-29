@@ -10,7 +10,7 @@ description: Which free third-party APIs work vs. are dead for chat, TTS, and im
 - **Pollinations audio** (`text.pollinations.ai/<text>?model=openai-audio`) was unreliable (502 observed). Not dependable.
 - **Decision:** use the browser-native Web Speech API (`speechSynthesis`) as the primary TTS. It is free, offline, no external dependency.
   - **Why:** all hosted free TTS endpoints were down/auth-gated.
-  - **How to apply:** on mobile, voices load async — wait for `onvoiceschanged` (with a timeout fallback) before calling `speak`, or it silently does nothing.
+  - **How to apply:** preload voices into a ref on mount via the `voiceschanged` event; call `speechSynthesis.speak()` SYNCHRONOUSLY inside the click handler. Do NOT wrap `speak()` in a promise (`loadVoices().then(...)`) — on mobile that loses the user-gesture context and the browser silently refuses to speak. Add a pause/resume keepAlive interval (~10s) so Chrome doesn't cut off long utterances, and clear it on unmount.
 
 ## Image generation
 - **Pollinations image** (`image.pollinations.ai/prompt/<text>`) works. Default model produces low-quality/old-looking results.

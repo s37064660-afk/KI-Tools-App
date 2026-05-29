@@ -275,27 +275,43 @@ function MainApp({ onLogout, isDark, toggleTheme }: { onLogout: () => void, isDa
   };
 
   const generateImage = () => {
-    const prompt = window.prompt("Was soll generiert werden? (Bild)");
+    const prompt = window.prompt("Beschreibe das Bild, das du haben möchtest:");
     if (!prompt) return;
 
+    const msgId = Date.now().toString();
+
     setMessages(prev => [...prev, {
-      id: Date.now().toString(),
+      id: msgId,
       sender: "user",
-      text: `Generiere Bild: ${prompt}`
+      text: `Bild generieren: ${prompt}`
     }]);
 
     setIsTyping(true);
-    setTimeout(() => {
-      const seed = encodeURIComponent(prompt);
+
+    const seed = Math.floor(Math.random() * 99999);
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=600&height=400&nologo=true&seed=${seed}`;
+
+    const img = new Image();
+    img.onload = () => {
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         sender: "bot",
-        text: `Hier ist dein Bild für: "${prompt}"`,
+        text: `Hier ist dein Bild: "${prompt}"`,
         botId: activeBot,
-        imageUrl: `https://picsum.photos/seed/${seed}/600/400`
+        imageUrl
       }]);
       setIsTyping(false);
-    }, 1200);
+    };
+    img.onerror = () => {
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        sender: "bot",
+        text: "Bild konnte nicht erstellt werden. Bitte versuche es erneut.",
+        botId: activeBot
+      }]);
+      setIsTyping(false);
+    };
+    img.src = imageUrl;
   };
 
   const generateVideo = () => {
